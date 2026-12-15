@@ -55,7 +55,8 @@ export function createTileInfo(root, config, onClose) {
     list.replaceChildren();
     row('Besitzer', civ ? civ.name : 'Neutral');
     if (visible) {
-      row('Truppen', t.troops === 0 ? '0 (kein Helm)' : String(t.troops));
+      if (t.fort) row('Verteidigung', `${config.fortBaseStrength} + ${t.troops}`);
+      else row('Truppen', t.troops === 0 ? '0 (kein Helm)' : String(t.troops));
       if (t.resting > 0) row('Ruhend', `${t.resting} 💤 (dürfen diese Runde nicht weiterziehen)`);
     } else {
       row('Truppen', '? (im Nebel – grenzt nicht an dein Gebiet)');
@@ -64,7 +65,10 @@ export function createTileInfo(root, config, onClose) {
     if (info.capitalOf) {
       row('Hauptstadt', `${getCiv(info.capitalOf).name} · +${config.capitalDefenseBonus} Mauer-Verteidiger`);
     }
-    if (t.fort) row('Fort', 'Schütze auf dem Turm · Besatzung ist statisch');
+    if (t.fort) {
+      row('Fort', `Grundstärke ${config.fortBaseStrength} (statisch, erholt sich nach jedem Kampf)`);
+      if (visible) row('Beweglich', `${t.troops} Truppe(n) über der Grundstärke`);
+    }
     if (info.homeOf && info.homeOf !== t.owner) row('Start-Base von', getCiv(info.homeOf).name);
     row('Nachbarn', `${info.neighbors.length} Gebiete`);
     panel.hidden = false;

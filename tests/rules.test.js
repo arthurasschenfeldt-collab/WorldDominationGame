@@ -204,6 +204,46 @@ test('Hauptstadt mit 0 Truppen hat trotzdem Mauer-Verteidiger', () => {
   assertEqual(state.territories[cap].owner, 'rome', '3 Truppen dürfen 25 Mauern nicht überwinden');
 });
 
+test('Fort mit 0 Truppen muss trotzdem erobert werden (15 Grundstärke)', () => {
+  const s = planningState();
+  const [a, b] = plainNeighborPair(s);
+  setT(s, a, 'rome', 5);
+  setT(s, b, 'egypt', 0, { fort: true });
+  const { state, events } = resolveRound(s, [order('rome', a, b, 5, 0)], 2, CONFIG);
+  const battle = events.find((e) => e.type === 'battle');
+  assert(battle, 'kein Kampf');
+  assertEqual(battle.walls, CONFIG.fortBaseStrength);
+  assertEqual(state.territories[b].owner, 'egypt', '5 Truppen dürfen 15 Grundstärke nicht überwinden');
+});
+
+test('Fort-Grundstärke erholt sich nach dem Kampf und bleibt nach Eroberung bestehen', () => {
+  const s = planningState();
+  const [a, b] = plainNeighborPair(s);
+  setT(s, a, 'rome', 200);
+  setT(s, b, 'egypt', 3, { fort: true });
+  const { state, events } = resolveRound(s, [order('rome', a, b, 200, 0)], 6, CONFIG);
+  const battle = events.find((e) => e.type === 'battle');
+  assertEqual(battle.wallLosses, CONFIG.fortBaseStrength, 'Grundstärke fällt zuerst');
+  assertEqual(state.territories[b].owner, 'rome');
+  assertEqual(state.territories[b].fort, true, 'Fort bleibt stehen');
+  // Rom verteidigt jetzt mit voller Grundstärke
+  const again = { ...state, phase: 'planning' };
+  setT(again, a, 'egypt', 4);
+  const r2 = resolveRound(again, [order('egypt', a, b, 4, 0)], 9, CONFIG);
+  assertEqual(r2.events.find((e) => e.type === 'battle').walls, CONFIG.fortBaseStrength);
+});
+
+test('Bewegliche Fort-Truppen greifen an, die Grundstärke bleibt zurück', () => {
+  const s = planningState();
+  const [a, b] = plainNeighborPair(s);
+  setT(s, a, 'rome', 8, { fort: true });
+  setT(s, b, null, 0);
+  const { state } = resolveRound(s, [order('rome', a, b, 8, 0)], 1, CONFIG);
+  assertEqual(state.territories[b].owner, 'rome');
+  assertEqual(state.territories[a].troops, s.map.territories[a].production, 'nur Produktion bleibt im Fort');
+  assertEqual(state.territories[a].fort, true);
+});
+
 test('Fällt die Hauptstadt: Ausscheiden, Übergabe an Hauptstadt/Forts, Rest neutral mit Truppen', () => {
   const s = planningState();
   const cap = capitalOf(s, 'rome');

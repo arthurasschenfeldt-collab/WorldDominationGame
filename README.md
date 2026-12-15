@@ -9,7 +9,9 @@ schwebenden Diorama-Brett mit 7×7 Gebieten um die Hauptstädte der anderen.
 ## Stand
 Meilenstein 3: organische Gebietskarte (45 Gebiete) im Stil einer historischen Landkarte,
 vier Zivilisationen mit je 7 Start-Gebieten, Besitzfarben, Nebel („?“) für ferne Truppen,
-Forts mit Schützen und die komplette Spiellogik. Über 🧪 oben rechts lassen sich Testrunden ausführen.
+Forts als graue Wehrtürme mit Schützen („15+X“) und die komplette Spiellogik.
+Miniatur-Look mit Hügeln, Bergen, kleinen Hauptstädten und einem Wolken-Horizont rund um das Brett.
+Über 🧪 oben rechts lassen sich Testrunden ausführen.
 
 **Regel-Tests:** https://arthurasschenfeldt-collab.github.io/WorldDominationGame/tests.html
 Spielregeln und Roadmap: [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md).

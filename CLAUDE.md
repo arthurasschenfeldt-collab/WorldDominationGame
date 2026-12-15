@@ -1,7 +1,7 @@
 # CLAUDE.md – Projektgedächtnis WorldDominationGame
 
 ## Projektziel
-Taktisches 3D-Gebietseroberungsspiel (7×7-Raster, 4 antike Zivilisationen, 1 Mensch gegen 3 KIs,
+Taktisches 3D-Gebietseroberungsspiel (organische Karte mit 45 Gebieten, 4 antike Zivilisationen, 1 Mensch gegen 3 KIs,
 später Multiplayer) als Browser-Spiel/PWA für **iPad & Handy**.
 Live: https://arthurasschenfeldt-collab.github.io/WorldDominationGame/ (GitHub Pages, Branch `main`, Root).
 Vollständige Regeln: `docs/GAME_DESIGN.md`.
@@ -40,7 +40,8 @@ src/game/                REINE Logik/Daten (kein Three.js, kein DOM, kein Math.r
   names.js               Gebietsnamen (Base historisch, Mitte erfunden)
   mapgen.js              generateMap(): organische, spiegelsymmetrische Gebiete (Voronoi + Verwirbelung),
                          Raster ids/distance, Nachbarn, Fläche, Anker, locate(u,v)
-  state.js               Zustand (JSON), createInitialState, buildMapData, Forts (placeFort, autoPlaceAllForts)
+  state.js               Zustand (JSON), createInitialState, buildMapData, defenseOf (Mauern/Fort-Grundstärke),
+                         Forts (placeFort, autoPlaceAllForts)
   orders.js              Befehle: availableTroops, validateOrder, addOrder, sequenceOrders
   combat.js              fight(): Mini-Runden A^k/(A^k+V^k), Mauer-Verteidiger
   rules.js               resolveRound(state, orders, seed, config) → { state, events }
@@ -52,17 +53,20 @@ src/render/              Three.js-Darstellung
   layout3d.js            BOARD_SIZE 7, TILE_TOP, uvToLocal()/localToUv()
   palette.js             Erkennungsfarben, Bodenfarben, Materialfarben
   biomes.js              Landschaft je Gebiet (Base = Zivilisation, neutral → nächste Ecke)
+  terrain.js             Höhenprofil (Hügel/Berge, flach um Anker/Hauptstadt/Wasser/Rand): heightAt, slopeAt, peaks
   water.js               Nil, Euphrat, Ägäis-Bucht (nur Optik), waterDepth(), riverPoint()
-  mapPainter.js          malt die Karte als 1024²-Textur (Besitzfarbe, Grenzband, dunkle Linien),
-                         paint(owners), setSelected(id) (Leucht-Maske), idAt(u,v)
-  geometryUtils.js       part()/mergeParts(): Grundformen → 1 Geometrie mit Vertex-Farben
-  board.js               Sockel + Kartenplatte (Textur) + pulsierende Leuchtschicht
-  decorations.js         Deko je Gebiet (frei um Anker, nicht im Wasser), Boote
-  props.js               Kleinmodelle + Bastion-Fort (FORT_TOP) + PropLayer (InstancedMesh je Typ)
-  monuments.js           4 Monumente am Hauptstadt-Anker + Flaggen, capitalTop
-  helmets.js             5 Helm-Geometrien + Schütze (archerTunic getönt, archerDetails)
+  mapPainter.js          malt die Karte als 1024²-Textur (Besitzfarbe, Grenzband, weiche dunkle Linien,
+                         Fels/Schnee nach Höhe), paint(owners), setSelected(id) (Leucht-Maske), idAt(u,v)
+  geometryUtils.js       part()/mergeParts(): Grundformen → 1 Geometrie mit Vertex-Farben; bevelBox, lathe
+  board.js               Sockel + Gelände-Mesh (200² Segmente, Textur, Auswahl über emissiveMap)
+  decorations.js         Deko je Gebiet auf Geländehöhe (Baumgruppen, Weiler, Gehöfte, Felsen, Bergwald), Boote
+  cities.js              Hauptstädte: Häuserringe, Stadtmauer + Türme, Hafenstege (Ägypten)
+  props.js               feine Kleinmodelle (bevelBox/lathe) + grauer Wehrturm (FORT_TOP) + PropLayer
+  monuments.js           4 Wahrzeichen (verkleinert) am Hauptstadt-Anker + Flaggen, capitalTop
+  helmets.js             5 Helme als Drehformen + Schütze (archerTunic getönt, archerDetails)
+  clouds.js              Wolken-Horizont (InstancedMesh-Ballen + Nebel-Sprites), außerhalb des Bretts
   markers.js             sync(state, visibleIds): Helme (nur >0), Zahlen mit Aufpoppen, Nebel-„?“,
-                         Forts + Schützen, Zzz
+                         Forts + Schützen mit „15+X“, Zzz – alles auf Geländehöhe
   scene.js               Renderer, Licht, baut alles zusammen
   camera.js              MapControls mit harten Grenzen; Kamera sieht Ebene 1 (Sprites)
 
@@ -73,7 +77,7 @@ src/ui/                  DOM-Oberfläche
   devPanel.js            🧪 Vorschau-Panel (Ansicht wechseln, Testrunde, Schlaf, Truppen, Neues Spiel)
 
 tests/                   harness.js (Mini-Test-Runner), helpers.js, map.test.js, rules.test.js, architecture.test.js
-docs/GAME_DESIGN.md      Spielregeln, Annahmen (A1–A23), Darstellung, Roadmap
+docs/GAME_DESIGN.md      Spielregeln, Annahmen (A1–A26), Darstellung, Roadmap
 vendor/                  später: Three.js lokal für die Offline-PWA
 ```
 
@@ -84,6 +88,8 @@ vendor/                  später: Three.js lokal für die Offline-PWA
 - **Ecken fest:** Rom NW (u<0,v<0), Ägypten NO, Griechenland SW, Babylon SO.
 - **Karte spiegelsymmetrisch:** Saatpunkte nur für ein Viertel in `mapgen.js`. Änderungen dort wirken für alle fair.
 - **Sprites** (Zahlen, „?“, Nebel, Zzz) liegen auf Ebene 1 und werden beim Raycast ignoriert.
+- **Höhen:** Alles, was auf der Karte steht, nutzt `TILE_TOP + terrain.heightAt(u, v)`. Gelände ist rein optisch.
+- **Fort-Regel:** `troops` sind immer bewegliche Truppen. Die feste Grundstärke kommt nur über `defenseOf()` (Hauptstadt 25, Fort 15) in den Kampf und steht nie in `troops`.
 - **Performance:** Wiederkehrendes als InstancedMesh, Modelle mit `mergeParts` verschmelzen, Pixelratio ≤ 2, nur 1 schattenwerfendes Licht. Karten-Textur nur bei Besitzwechsel neu malen (~1 Mio. Pixel).
 - `window.__game` (getState/select/getSelected/getViewer/idAt) ist nur für Browser-Tests gedacht.
 
@@ -103,6 +109,15 @@ vendor/                  später: Three.js lokal für die Offline-PWA
   - Forts als Bastion mit Schütze und statischer Besatzung.
   - Komplette reine Spiellogik: Start, Forts, Befehle, Ruhe-Regel, Kampf, Konflikte, Ausscheiden, Sieg, Planungsphase, Sicht.
   - `tests.html` mit 47 Tests.
+- **Upgrade nach M3 abgeschlossen:**
+  - Feinere Miniatur-Modelle und Helme (Drehformen, Fasen).
+  - Hauptstädte als kleine Städte mit Mauern.
+  - Gelände mit Hügeln und Bergen (Fels, Schnee, Bergwald).
+  - Mehr Details in neutralen Gebieten.
+  - Wolken-Horizont.
+  - Graue Wehrtürme mit „15+X“.
+  - Fort-Regel präzisiert: Grundstärke 15 statisch, alles darüber beweglich.
+  - `tests.html` mit 51 Tests.
 
 ## Nächste Session: Meilenstein 4 – Spielbare Partie gegen 3 KIs
 1. **Spielstart:** Fort-Platzierung per Tippen (2 Forts, `canPlaceFort`/`placeFort`), KIs setzen mit `autoFortChoice`.

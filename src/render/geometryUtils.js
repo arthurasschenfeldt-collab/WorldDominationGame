@@ -8,6 +8,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -66,6 +67,16 @@ export const hemisphere = (r, w = 14, h = 7) =>
   new THREE.SphereGeometry(r, w, h, 0, Math.PI * 2, 0, Math.PI / 2);
 export const ico = (r) => new THREE.IcosahedronGeometry(r, 0);
 export const cone = (r, h, seg = 10) => new THREE.ConeGeometry(r, h, seg);
+
+/** Kasten mit feiner Fase an den Kanten (wirkt weniger klotzig). */
+export const bevelBox = (w, h, d, r = Math.min(w, h, d) * 0.12) => new RoundedBoxGeometry(w, h, d, 1, r);
+
+/**
+ * Drehkörper aus einem Profil [[radius, höhe], …] (von unten nach oben).
+ * Ideal für Helme, Türme, Zypressen, Vasen – glatte, elegante Formen.
+ */
+export const lathe = (profile, seg = 16) =>
+  new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), seg);
 
 /** Pyramide mit quadratischer Grundfläche (Kantenlänge side), Spitze oben, Basis bei y = 0. */
 export function pyramid(side, h) {

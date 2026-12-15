@@ -16,10 +16,11 @@ import { HELMET_BUILDERS, HELMET_HEIGHT, archerTunic, archerDetails } from './he
 import { PROP_BUILDERS, FORT_TOP } from './props.js';
 import { CIV_COLORS } from './palette.js';
 import { TILE_TOP, uvToLocal } from './layout3d.js';
+import { CONFIG } from '../game/config.js';
 
-const HELMET_SCALE = 0.34;
-const ARCHER_SCALE = 0.3;
-const HOVER = 0.3;            // Schwebehöhe des Helms über der Karte
+const HELMET_SCALE = 0.33;
+const ARCHER_SCALE = 0.26;
+const HOVER = 0.24;           // Schwebehöhe des Helms über der Karte
 const POP_TIME = 0.55;        // Dauer der Aufpopp-Animation (s)
 export const SPRITE_LAYER = 1;
 
@@ -46,7 +47,10 @@ function drawLabel(canvas, text, colorHex, fog) {
   const light = base.clone().offsetHSL(0, 0, 0.12).getHexString();
   const dark = base.clone().offsetHSL(0, 0, -0.12).getHexString();
 
-  roundRect(ctx, 6, 8, w - 12, h - 16, 26);
+  // Schild so breit wie nötig (kurze Zahlen → schmales Schild)
+  ctx.font = `bold 50px ${FONT}`;
+  const pillW = Math.min(w - 12, Math.max(110, ctx.measureText(text).width + 44));
+  roundRect(ctx, (w - pillW) / 2, 8, pillW, h - 16, 26);
   if (fog) {
     ctx.fillStyle = 'rgba(70, 76, 96, 0.82)';
   } else {
@@ -60,7 +64,13 @@ function drawLabel(canvas, text, colorHex, fog) {
   ctx.strokeStyle = fog ? hexToCss(colorHex) : 'rgba(255, 248, 230, 0.95)';
   ctx.stroke();
 
-  ctx.font = `bold 50px ${FONT}`;
+  // Schrift verkleinern, bis der Text passt (z. B. „15+12“ am Fort)
+  let size = 50;
+  ctx.font = `bold ${size}px ${FONT}`;
+  while (ctx.measureText(text).width > w - 40 && size > 24) {
+    size -= 3;
+    ctx.font = `bold ${size}px ${FONT}`;
+  }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 7;
@@ -136,8 +146,9 @@ const easeOutBack = (x) => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2;
 /**
  * @param {{territories:Array}} mapData  state.map (Anker je Gebiet)
  * @param {Map<number, number>} capitalTop Gebiets-id → Höhe der Monument-Spitze
+ * @param {{heightAt:(u,v)=>number}} terrain Geländehöhe (Marker stehen auf dem Boden)
  */
-export function createMarkers(mapData, capitalTop) {
+export function createMarkers(mapData, capitalTop, terrain) {
   const count = mapData.territories.length;
   const group = new THREE.Group();
   group.name = 'markers';
@@ -158,7 +169,7 @@ export function createMarkers(mapData, capitalTop) {
   const slots = mapData.territories.map((t) => {
     const p = uvToLocal(t.anchor.u, t.anchor.v);
     const canvas = document.createElement('canvas');
-    canvas.width = 128;
+    canvas.width = 176;
     canvas.height = 80;
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -168,6 +179,7 @@ export function createMarkers(mapData, capitalTop) {
     group.add(mist, label, sleep);
     return {
       id: t.id, x: p.x, z: p.z, label, canvas, tex, sleep, mist,
+      ground: TILE_TOP + terrain.heightAt(t.anchor.u, t.anchor.v),
       drawn: '', popAt: -10, phase: t.id * 0.77,
       mode: 'none', type: 'neutral', resting: false, base: TILE_TOP,
     };
@@ -197,11 +209,11 @@ export function createMarkers(mapData, capitalTop) {
       const seen = visible.has(t.id);
       m.type = t.owner || 'neutral';
       m.resting = seen && t.resting > 0;
-      m.base = capitalTop.has(t.id) ? capitalTop.get(t.id) - 0.1 : TILE_TOP;
+      m.base = capitalTop.has(t.id) ? capitalTop.get(t.id) - 0.08 : m.ground;
 
       if (t.fort) {
         m.mode = 'fort';
-        m.base = TILE_TOP + FORT_TOP; // Schütze steht auf dem Turm
+        m.base = m.ground + FORT_TOP; // Schütze steht auf dem Turm
         fortSlots.push(m);
       } else if (!seen) {
         m.mode = 'fog';
@@ -212,9 +224,10 @@ export function createMarkers(mapData, capitalTop) {
         m.mode = 'none';
       }
 
-      // Schild: Zahl, „?“ oder nichts
+      // Schild: Zahl, „?“ oder nichts. Fort: Grundstärke + bewegliche Truppen („15+4“)
       const showLabel = m.mode === 'helmet' || m.mode === 'fog' || m.mode === 'fort';
-      const text = seen ? String(t.troops) : '?';
+      let text = seen ? String(t.troops) : '?';
+      if (m.mode === 'fort' && seen) text = t.troops > 0 ? `${CONFIG.fortBaseStrength}+${t.troops}` : String(CONFIG.fortBaseStrength);
       const key = `${m.type}:${text}:${seen}`;
       if (showLabel && m.drawn !== key) {
         drawLabel(m.canvas, text, CIV_COLORS[m.type], !seen);
@@ -235,10 +248,10 @@ export function createMarkers(mapData, capitalTop) {
 
     // Forts + Schützen (statisch)
     fortSlots.forEach((m, i) => {
-      _m.makeTranslation(m.x, TILE_TOP, m.z);
+      _m.makeTranslation(m.x, m.ground, m.z);
       fortMesh.setMatrixAt(i, _m);
       _q.setFromEuler(_e.set(0, 0.5, 0));
-      _p.set(m.x, TILE_TOP + FORT_TOP, m.z);
+      _p.set(m.x, m.ground + FORT_TOP, m.z);
       _s.setScalar(ARCHER_SCALE);
       _m.compose(_p, _q, _s);
       tunicMesh.setMatrixAt(i, _m);
@@ -282,7 +295,7 @@ export function createMarkers(mapData, capitalTop) {
     for (const m of slots) {
       if (!m.label.visible) continue;
       let top;
-      if (m.mode === 'fort') top = m.base + 0.33;
+      if (m.mode === 'fort') top = m.base + 0.27;
       else if (m.mode === 'helmet') top = m.base + HOVER + HELMET_HEIGHT * HELMET_SCALE;
       else top = m.base + 0.2; // Nebel: schwebt tiefer, ohne Helm
 
@@ -293,7 +306,7 @@ export function createMarkers(mapData, capitalTop) {
       const lift = k >= 0 && k < 1 ? Math.sin(k * Math.PI) * 0.1 : 0;
       const breathe = 1 + Math.sin(t * 1.6 + m.phase) * 0.025;
       const s = pop * breathe;
-      m.label.scale.set(0.42 * s, 0.26 * s, 1);
+      m.label.scale.set(0.5 * s, 0.227 * s, 1);
 
       if (m.mist.visible) {
         // Wabernder Nebel um das „?“

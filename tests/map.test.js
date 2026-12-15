@@ -7,7 +7,7 @@ import { mulberry32 } from '../src/game/rng.js';
 import { generateMap } from '../src/game/mapgen.js';
 import { CIVILIZATIONS } from '../src/game/civilizations.js';
 import {
-  createInitialState, totalTroops, placeFort, canPlaceFort, autoPlaceAllForts,
+  createInitialState, totalTroops, placeFort, canPlaceFort, autoPlaceAllForts, defenseOf,
 } from '../src/game/state.js';
 import { availableTroops, validateOrder } from '../src/game/orders.js';
 import { visibleTroopIds, viewFor } from '../src/game/visibility.js';
@@ -146,14 +146,14 @@ test('Fort nicht auf der Hauptstadt und nicht auf fremdem Gebiet', () => {
   assert(!canPlaceFort(s, 'rome', egyptBase).ok, 'fremdes Gebiet erlaubt');
 });
 
-test('Jeder Spieler setzt 2 Forts (+15 Besatzung), danach beginnt die Planung', () => {
+test('Jeder Spieler setzt 2 Forts, danach beginnt die Planung; Truppen bleiben gleich', () => {
   const s0 = createInitialState(CONFIG);
   const s = autoPlaceAllForts(s0, CONFIG);
   assertEqual(s.phase, 'planning');
   for (const c of CIVILIZATIONS) {
     const forts = s.territories.filter((t) => t.owner === c.id && t.fort);
     assertEqual(forts.length, CONFIG.fortsPerPlayer, c.id);
-    assertEqual(totalTroops(s, c.id), CONFIG.startTroopsTotal + 2 * CONFIG.fortStrength, c.id + ' Truppen');
+    assertEqual(totalTroops(s, c.id), CONFIG.startTroopsTotal, c.id + ' Truppen');
   }
 });
 
@@ -165,13 +165,24 @@ test('Ein drittes Fort ist nicht erlaubt', () => {
   assert(!canPlaceFort(s, 'rome', base[2]).ok, 'drittes Fort erlaubt');
 });
 
-test('Truppen im Fort sind statisch und können nicht ziehen', () => {
+test('Fort hat feste Grundstärke 15 (+ bewegliche Truppen)', () => {
   const s = autoPlaceAllForts(createInitialState(CONFIG), CONFIG);
   const fort = s.territories.find((t) => t.owner === 'rome' && t.fort);
+  const d = defenseOf(s, fort.id, CONFIG);
+  assertEqual(d.walls, CONFIG.fortBaseStrength);
+  assertEqual(d.troops, fort.troops);
+  assertEqual(d.total, CONFIG.fortBaseStrength + fort.troops);
+});
+
+test('Truppen über der Grundstärke ziehen normal aus dem Fort', () => {
+  const s = autoPlaceAllForts(createInitialState(CONFIG), CONFIG);
+  const fort = s.territories.find((t) => t.owner === 'rome' && t.fort && t.troops > 0);
   const to = s.map.territories[fort.id].neighbors[0];
-  assertEqual(availableTroops(s, [], 'rome', fort.id), 0);
-  const res = validateOrder(s, [], { playerId: 'rome', from: fort.id, to, troops: 1 }, CONFIG);
-  assert(!res.ok, 'Zug aus dem Fort erlaubt');
+  assertEqual(availableTroops(s, [], 'rome', fort.id), fort.troops, 'alle Truppen über 15 verfügbar');
+  const res = validateOrder(s, [], { playerId: 'rome', from: fort.id, to, troops: fort.troops }, CONFIG);
+  assert(res.ok, res.reason);
+  assert(!validateOrder(s, [], { playerId: 'rome', from: fort.id, to, troops: fort.troops + 1 }, CONFIG).ok,
+    'Grundstärke darf nicht ziehen');
 });
 
 // ---------------------------------------------------------------------------

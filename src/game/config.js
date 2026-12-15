@@ -28,7 +28,7 @@ export const CONFIG = Object.freeze({
 
   // --- Befestigungen -----------------------------------------------------
   fortsPerPlayer: 2,         // jeder Spieler platziert 2 Forts
-  fortStrength: 15,          // Fort-Besatzung beim Bau (statisch, kann nicht ziehen)
+  fortBaseStrength: 15,      // feste Grund-Verteidigung eines Forts (statisch, erholt sich nach jedem Kampf)
   capitalDefenseBonus: 25,   // (Annahme) Hauptstadt = 25 Mauer-Verteidiger je Kampf
 
   // --- Kampf -------------------------------------------------------------

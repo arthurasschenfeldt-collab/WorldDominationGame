@@ -18,7 +18,7 @@
  *   { type: 'eliminated', player, by }   { type: 'victory', winner }
  *   { type: 'production', amounts: { playerId: n } }
  */
-import { cloneState, getPlayer } from './state.js';
+import { cloneState, getPlayer, defenseOf } from './state.js';
 import { sequenceOrders } from './orders.js';
 import { fight } from './combat.js';
 import { mulberry32 } from './rng.js';
@@ -78,7 +78,6 @@ function executeOrder(state, order, rng, config, events) {
 
   if (!player || !player.alive) return voidOrder('Spieler ist ausgeschieden.');
   if (src.owner !== playerId) return voidOrder('Startgebiet gehört nicht mehr dem Spieler.');
-  if (src.fort) return voidOrder('Truppen im Fort sind statisch.');
   // Ruhende Truppen (in dieser Runde angekommen) dürfen nicht weiterziehen
   const movable = Math.max(0, src.troops - src.resting);
   const sent = Math.min(order.troops, movable);
@@ -95,7 +94,8 @@ function executeOrder(state, order, rng, config, events) {
 
   const previousOwner = dst.owner;
   const isCapital = state.map.territories[to].capitalOf !== null && state.map.territories[to].capitalOf === previousOwner;
-  const walls = isCapital ? config.capitalDefenseBonus : 0;
+  // Feste Grundstärke: Hauptstadt-Mauern oder Fort (15) – fällt zuerst, erholt sich danach
+  const { walls } = defenseOf(state, to, config);
 
   if (dst.troops === 0 && walls === 0) {
     // Leeres Gebiet: Einnahme ohne Kampf

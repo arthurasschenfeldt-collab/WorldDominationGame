@@ -9,6 +9,8 @@ import { createMapPainter } from './mapPainter.js';
 import { createDecorations } from './decorations.js';
 import { createMonuments } from './monuments.js';
 import { createMarkers } from './markers.js';
+import { createTerrain } from './terrain.js';
+import { createClouds } from './clouds.js';
 
 /**
  * @param {HTMLCanvasElement} canvas
@@ -57,22 +59,26 @@ export function createScene(canvas, gen, mapData) {
   scene.add(rim);
 
   // --- Brett & Inhalt ----------------------------------------------------------
-  const painter = createMapPainter(gen, mapData, 1024);
-  const board = createBoard(painter);
+  const terrain = createTerrain(gen, mapData);
+  const painter = createMapPainter(gen, mapData, 1024, terrain);
+  const board = createBoard(painter, terrain);
   scene.add(board.group);
   scene.add(board.shadow);
 
-  board.group.add(createDecorations(gen, mapData));
+  board.group.add(createDecorations(gen, mapData, terrain));
   const monuments = createMonuments(mapData);
   board.group.add(monuments.group);
-  const markers = createMarkers(mapData, monuments.capitalTop);
+  const markers = createMarkers(mapData, monuments.capitalTop, terrain);
   board.group.add(markers.group);
+  const clouds = createClouds();
+  scene.add(clouds.group); // außerhalb des Bretts → schwebt nicht mit
 
   /** Pro Frame aufrufen (Zeit in Sekunden). */
   function update(timeSec) {
     board.update(timeSec);
     monuments.update(timeSec);
     markers.update(timeSec);
+    clouds.update(timeSec);
   }
 
   return { renderer, scene, board, painter, markers, update };

@@ -22,11 +22,23 @@ function segDist(u, v, [u1, v1], [u2, v2]) {
   return Math.hypot(u - (u1 + t * du), v - (v1 + t * dv));
 }
 
+// Begrenzungsrahmen je Gewässer (+ Rand) für eine schnelle Vorprüfung
+const MARGIN = 0.12;
+const BOXES = [
+  ...RIVERS.map((r) => ({
+    u0: Math.min(...r.points.map((p) => p[0])) - MARGIN, u1: Math.max(...r.points.map((p) => p[0])) + MARGIN,
+    v0: Math.min(...r.points.map((p) => p[1])) - MARGIN, v1: Math.max(...r.points.map((p) => p[1])) + MARGIN,
+  })),
+  ...BAYS.map((b) => ({ u0: b.u - b.r - MARGIN, u1: b.u + b.r + MARGIN, v0: b.v - b.r - MARGIN, v1: b.v + b.r + MARGIN })),
+];
+
 /**
  * Wie „nass“ ist der Punkt? > 0 = Wasser (Wert = Abstand zum Ufer, normiert),
- * ≤ 0 = Land (negativer Abstand zum Wasser).
+ * ≤ 0 = Land (negativer Abstand zum Wasser; weit weg gedeckelt auf −MARGIN).
  */
 export function waterDepth(u, v) {
+  // Weit weg von jedem Gewässer: sofort „trockenes Land“ (spart viel Rechenzeit)
+  if (!BOXES.some((b) => u >= b.u0 && u <= b.u1 && v >= b.v0 && v <= b.v1)) return -MARGIN;
   let best = -Infinity;
   for (const r of RIVERS) {
     let d = Infinity;

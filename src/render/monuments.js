@@ -178,6 +178,9 @@ function buildBabylon() {
 
 const BUILDERS = { rome: buildRome, egypt: buildEgypt, greece: buildGreece, babylon: buildBabylon };
 
+/** Wahrzeichen im Stadtzentrum, etwas kleiner, damit die Stadt drumherum Platz hat. */
+const MONUMENT_SCALE = 0.68;
+
 // ---- Flagge ------------------------------------------------------------------
 
 const FLAG_W = 0.2;
@@ -243,16 +246,18 @@ export function createMonuments(mapData) {
     const mesh = new THREE.Mesh(m.geometry, vertexColorMaterial);
     mesh.name = 'monument:' + civ.id;
     mesh.position.set(c.x, TILE_TOP, c.z);
+    mesh.scale.setScalar(MONUMENT_SCALE);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     group.add(mesh);
 
     const flag = createFlag(CIV_COLORS[civ.id]);
-    flag.group.position.set(c.x + m.flag.x, TILE_TOP + m.flag.base, c.z + m.flag.z);
+    flag.group.position.set(c.x + m.flag.x * MONUMENT_SCALE, TILE_TOP + m.flag.base * MONUMENT_SCALE, c.z + m.flag.z * MONUMENT_SCALE);
+    flag.group.scale.setScalar(0.85);
     group.add(flag.group);
     flags.push({ flag, phase: i * 1.7 });
 
-    capitalTop.set(capital.id, TILE_TOP + m.topY);
+    capitalTop.set(capital.id, TILE_TOP + m.topY * MONUMENT_SCALE);
   });
 
   function update(t) {

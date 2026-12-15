@@ -8,6 +8,8 @@
  *   map:         { mapSeed, territories: [{ id, name, neighbors, area, production,
  *                  anchor, homeOf, capitalOf, cls }] }       ← ändert sich nie
  *   territories: [{ id, owner, troops, resting, fort }]      ← ändert sich jede Runde
+ *                troops = bewegliche Truppen; Forts/Hauptstadt haben zusätzlich eine
+ *                feste Grundstärke (siehe defenseOf)
  *   winner, eliminated: [{ player, by, round }]
  * }
  *
@@ -111,6 +113,22 @@ export function getPlayer(state, playerId) {
   return state.players.find((p) => p.id === playerId);
 }
 
+/**
+ * Verteidigungsstärke eines Gebiets.
+ *   walls  = feste Grundstärke (Hauptstadt des Besitzers: capitalDefenseBonus,
+ *            Fort: fortBaseStrength) – statisch, fällt im Kampf zuerst, erholt sich danach
+ *   troops = bewegliche Truppen
+ * @returns {{ walls: number, troops: number, total: number }}
+ */
+export function defenseOf(state, territoryId, config) {
+  const t = state.territories[territoryId];
+  const info = state.map.territories[territoryId];
+  let walls = 0;
+  if (info.capitalOf && info.capitalOf === t.owner) walls = config.capitalDefenseBonus;
+  else if (t.fort) walls = config.fortBaseStrength;
+  return { walls, troops: t.troops, total: walls + t.troops };
+}
+
 // ---- Fort-Platzierung (phase 'setup') -------------------------------------
 
 /** Darf playerId auf territoryId ein Fort bauen? → { ok, reason } */
@@ -127,8 +145,9 @@ export function canPlaceFort(state, playerId, territoryId) {
 }
 
 /**
- * Fort bauen: Das Gebiet erhält fortStrength zusätzliche Truppen als Besatzung.
- * Truppen in einem Fort sind statisch (können nicht ziehen).
+ * Fort bauen: Das Gebiet erhält die feste Grundstärke fortBaseStrength (15).
+ * Diese Grundstärke ist statisch (zieht nie) und erholt sich nach jedem Kampf.
+ * Alle Truppen auf dem Fort-Gebiet (troops) bleiben normal beweglich.
  * Haben alle Spieler ihre Forts gesetzt, beginnt die Planungsphase.
  */
 export function placeFort(state, playerId, territoryId, config) {
@@ -137,7 +156,6 @@ export function placeFort(state, playerId, territoryId, config) {
   const next = cloneState(state);
   const t = next.territories[territoryId];
   t.fort = true;
-  t.troops += config.fortStrength;
   getPlayer(next, playerId).fortsToPlace -= 1;
   if (next.players.every((p) => !p.alive || p.fortsToPlace === 0)) next.phase = 'planning';
   return next;

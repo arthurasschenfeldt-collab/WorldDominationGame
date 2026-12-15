@@ -56,7 +56,7 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 - Jede Zivilisation startet mit einer **Base aus 7 Gebieten** in ihrer Ecke. Die **Hauptstadt** ist das Eckgebiet.
 - **Gleiche Start-Truppen für alle:** `startTroopsTotal` = 30. Davon stehen 8 in der Hauptstadt, der Rest wird gleichmäßig auf die 6 übrigen Base-Gebiete verteilt (4/4/4/4/3/3).
 - Die **neutrale Mitte** (17 Gebiete) hat überwiegend `0` Truppen, vereinzelt 1–2 (`neutralWeakChance`, `neutralWeakMax`). Die Verteilung ist ebenfalls gespiegelt.
-- **Fort-Platzierung (Phase `setup`):** Jeder Spieler baut **2 Forts** auf eigenen Base-Gebieten außer der Hauptstadt. Jedes Fort bringt **15 Truppen Besatzung** (`fortStrength`) mit. Erst danach beginnt die Planungsphase.
+- **Fort-Platzierung (Phase `setup`):** Jeder Spieler baut **2 Forts** auf eigenen Base-Gebieten außer der Hauptstadt. Jedes Fort hat eine feste **Grundstärke von 15** (`fortBaseStrength`). Die Truppenzahl des Gebiets ändert sich durch den Bau nicht. Erst danach beginnt die Planungsphase.
   - In M3 setzen alle Spieler ihre Forts automatisch an die Front (Gebiete mit den meisten Nachbarn außerhalb der Base). Die Auswahl per Tippen folgt in M4.
 
 ---
@@ -65,7 +65,7 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 
 - `0` Truppen auf einem Gebiet sind erlaubt. Ein solches Gebiet ohne Hauptstadt wird **ohne Kampf** eingenommen.
 - Ein Zug geht immer **genau 1 Schritt** in ein direkt benachbartes Gebiet.
-- **Truppen im Fort sind statisch:** Sie können nicht ziehen und dienen nur der Verteidigung. Truppen dürfen aber in ein eigenes Fort hineinziehen; dann sind auch sie statisch.
+- **Forts:** Die feste Grundstärke 15 zieht nie. **Alle Truppen auf einem Fort-Gebiet darüber hinaus** (Start, Produktion, Nachschub) können ganz normal verschoben werden oder angreifen. Anzeige am Fort: `15` (nur Grundstärke) bzw. `15+X` (X = bewegliche Truppen).
 - **Verschieben auf ein eigenes Nachbarfeld:**
   - Die Truppenanzahl wird per Auswahlbutton gewählt. Man darf auch alle Truppen abziehen, sodass das Startfeld bei `0` steht.
   - Im Zielfeld werden die Truppen addiert.
@@ -131,7 +131,8 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 
 ### Hauptstadt & Forts
 
-- **Fort (seit M3):** Beim Bau erhält das Gebiet **15 Truppen Besatzung** (`fortStrength`). Diese und alle Truppen im Fort sind **statisch**: Sie verteidigen, können aber nicht ziehen. Wer ein Fort erobert, übernimmt es; seine überlebenden Angreifer werden die neue (statische) Besatzung.
+- **Fort (präzisiert im Upgrade nach M3):** feste **Grundstärke 15** (`fortBaseStrength`). Sie wirkt wie Mauer-Verteidiger: Im Kampf fällt sie zuerst, danach kämpfen die beweglichen Truppen des Gebiets. Nach jedem Kampf erholt sie sich vollständig. Sie zieht nie. Ein Fort mit 0 beweglichen Truppen muss also trotzdem gegen 15 erobert werden.
+- Wer ein Fort erobert, übernimmt es samt Grundstärke. Seine überlebenden Angreifer sind normale, bewegliche Truppen.
 - **Hauptstadt:** großer Verteidigungsbonus (`capitalDefenseBonus` = 25) in Form von **„Mauer-Verteidigern“**. Sie fallen im Kampf zuerst, danach kämpfen die echten Truppen. Vor jedem neuen Kampf erholen sie sich vollständig. Eine Hauptstadt mit 0 Truppen muss deshalb trotzdem erobert werden.
 
 ---
@@ -150,11 +151,11 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 | # | Thema | Getroffene Annahme | Offen / später klären |
 |---|---|---|---|
 | A1 | **Fort-Platzierung** | Phase `setup` vor Runde 1. Forts nur auf eigene Gebiete, nicht auf die Hauptstadt, höchstens 1 pro Gebiet. KI und (in M3) alle Spieler setzen automatisch an die Front. | Sollen Forts auch später (z. B. per Ereignis) gebaut werden können? |
-| A2 | **Fort bei Eroberung** | Das Fort bleibt stehen und gehört danach dem Eroberer. Seine überlebenden Angreifer werden die neue statische Besatzung. | Alternativ: Das Fort wird bei Eroberung zerstört. |
-| A3 | **Fort-Stärke 15** | *(geändert in M3)* Die 15 sind **echte, statische Besatzungstruppen**, die beim Bau dazukommen. Die Hauptstadt hat dagegen 25 **Mauer-Verteidiger**, die sich nach jedem Kampf erholen. | Sollen Forts zusätzlich Mauer-Verteidiger bekommen? |
+| A2 | **Fort bei Eroberung** | Das Fort bleibt stehen und gehört danach dem Eroberer, inklusive der Grundstärke 15. Die überlebenden Angreifer sind bewegliche Truppen. | Alternativ: Das Fort wird bei Eroberung zerstört. |
+| A3 | **Fort-Stärke 15** | *(geändert im Upgrade)* Die 15 sind eine **feste Grundstärke** wie die Mauer-Verteidiger der Hauptstadt (25): Sie fällt im Kampf zuerst, erholt sich danach und zieht nie. Alle Truppen darüber hinaus sind beweglich. | Soll die Grundstärke später durch Ereignisse schwanken können? |
 | A4 | **Runde zurücksetzen** | Vor „Fertig“ darf der Spieler **alle** Befehle dieser Runde auf einmal zurücksetzen (Button „Runde zurücksetzen“). Einzelne Befehle bleiben unwiderruflich. Die `orderSeq` neuer Befehle richtet sich nach ihrem neuen Zeitpunkt. | Soll das in Multiplayer erlaubt bleiben? |
 | A5 | **Zeitpunkte der KI-Befehle** | Die KIs berechnen ihre Befehle sofort, bekommen aber **simulierte Klickzeitpunkte** über die 30 s verteilt (per PRNG, je nach Persönlichkeit: Aggressiv eher früh, Vorsichtig eher spät). Sonst wäre die KI immer „schneller“. | – |
-| A6 | **Truppenproduktion** | *(geändert in M3)* Am **Ende** jeder Runde: Hauptstadt +2, große Gebiete +2, sonst +1. Forts produzieren wie ihr Gebiet; die Truppen kommen in die statische Besatzung. | Werte nach Testspielen anpassen. |
+| A6 | **Truppenproduktion** | *(geändert in M3)* Am **Ende** jeder Runde: Hauptstadt +2, große Gebiete +2, sonst +1. Forts produzieren wie ihr Gebiet; diese Truppen sind beweglich („+X“). | Werte nach Testspielen anpassen. |
 | A7 | **Startwerte** | *(geändert in M3)* 30 Truppen je Spieler (Hauptstadt 8, Rest 4/4/4/4/3/3). Neutral meist 0, ca. 30 % der Gebiete mit 1–2 Truppen (gespiegelt). | – |
 | A8 | **Ecken-Zuordnung** | **Fest:** Rom NW, Ägypten NO, Griechenland SW, Babylon SO. „Zufall“ wählt die Zivilisation, die Ecke ergibt sich daraus. | Soll die Kamera beim Start auf die eigene Ecke blicken? (Karte bleibt immer gleich.) |
 | A9 | **Mehrere Befehle vom selben Feld** | Erlaubt, solange verfügbare Truppen übrig sind (z. B. 3 nach Norden und 2 nach Osten). | – |
@@ -171,6 +172,9 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 | A20 | **0 Truppen** | Ein sichtbares Gebiet mit 0 Truppen zeigt weder Helm noch Zahl, nur seine Besitzfarbe. | – |
 | A21 | **Ruhende Truppen bei Ausführung** | Werden mehr Truppen befohlen als bewegbar sind (z. B. weil Ankömmlinge ruhen), zieht nur der bewegbare Teil. Bei 0 verfällt der Befehl. | – |
 | A22 | **Wasser** | Nil, Euphrat und die Ägäis-Bucht sind nur Optik. Sie blockieren keine Züge. | Später echte Flüsse/Küsten mit Effekt? |
+| A24 | **Gelände (Hügel/Berge)** | Rein optisch, ohne Spieleffekt. Das Relief wird je Symmetrie-Klasse gewählt (gespiegelte Gebiete sehen gleich aus). Um Helme, Forts, Hauptstädte, Wasser und den Kartenrand bleibt es flach. | Sollen Berge später Verteidigungsboni geben? |
+| A25 | **Hauptstädte als Städte** | Das Wahrzeichen steht etwas kleiner im Zentrum, darum Häuserringe, Stadtmauer mit Türmen und landestypische Extras (Ägypten zusätzlich Hafenstege am Nil). Rein optisch. | – |
+| A26 | **Wolken-Horizont** | Wolken und Nebelschwaden schweben außerhalb und unterhalb der Kartenkante und ziehen langsam. Sie verdecken das Spielfeld nicht. | – |
 | A23 | **Kartenform** | Feste Karte (gleicher `mapSeed`), spiegelsymmetrisch für Fairness. Größere Base-Gebiete in den Ecken, neutrale Mitte mit großem Zentrum („Rabenkamm“). | Soll es später mehrere Karten zur Auswahl geben? |
 
 ---
@@ -194,8 +198,26 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
   - Griechenland: Akropolis-Tempel auf Terrassen.
   - Babylon: Hängende Gärten.
   - Jedes Monument trägt eine wehende Flagge in der Erkennungsfarbe.
-- **Fort:** Bastion mit Zinnenmauer und Mittelturm. Oben steht ein **Schütze** mit Bogen in Besitzfarbe, darüber die Zahl (oder „?“). Auf einem Fort gibt es **keinen Helm**.
+- **Fort:** grauer, fein gemauerter Wehrturm auf einer achteckigen Bastion mit Zinnen, Gesimsbändern und Schießscharten. Oben steht ein **Schütze** in Besitzfarbe, darüber `15` oder `15+X` (im Nebel „?“). Auf einem Fort gibt es **keinen Helm**.
 - **Um den Anker bleibt Platz frei** von Deko, damit Fort, Helm und Monument immer gut sichtbar sind.
+
+### Miniatur-Look (Upgrade nach M3)
+
+- **Modelle:** feiner proportioniert, mit abgefasten Kanten (`bevelBox`), glatten Drehformen (`lathe`), Dachüberständen, Fenstern, Türen und Schornsteinen.
+- **Helme:** schlanke Drehformen auf flachem Farbring.
+  - Rom: Galea mit Borstenkamm quer.
+  - Ägypten: gestreiftes Nemes-Kopftuch mit Kobra.
+  - Griechenland: korinthischer Helm mit Längskamm.
+  - Babylon: ausgestellter Spitzhelm mit Feder.
+- **Gelände:** sanftes Wellenland, Hügelgruppen und kleine Berge mit Felsfarbe und Schneekuppen, Felsformationen und Nadelwald an den Flanken.
+- **Neutrale Gebiete:** je nach Größe mehr oder weniger Details: Baumgruppen, Weiler, Gehöfte (Scheune, Acker, Hütte) und Felsen.
+- **Start-Bases:** Häusergruppen und Natur im Landesstil.
+- **Hauptstädte:** kleine Miniatur-Städte um das Wahrzeichen, mit Stadtmauer und Türmen.
+  - Rom: Terrakotta-Häuser, Villen und Kuppeltempel.
+  - Ägypten: Lehmhäuser mit Dachpergolen, Pyramide und Hafen.
+  - Griechenland: weiße Häuser auf Felsterrassen und Akropolis.
+  - Babylon: Ziegelhäuser mit Zinnen, Türme und Hängende Gärten.
+- **Atmosphäre:** Wolkenballen und Nebelschwaden rund um das schwebende Brett; die Auswahl leuchtet direkt im Gelände.
 
 ---
 

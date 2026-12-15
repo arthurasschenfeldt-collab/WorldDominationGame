@@ -2,8 +2,8 @@
  * Das schwebende Diorama-Brett (nur Grafik, keine Spiellogik).
  *
  * Aufbau von oben nach unten:
- *   1. Kartenplatte mit gemalter Gebietskarte (mapPainter.js) + Leuchtschicht
- *      für das ausgewählte Gebiet
+ *   1. Gelände mit Hügeln/Bergen (terrain.js), bemalt mit der Gebietskarte
+ *      (mapPainter.js); das ausgewählte Gebiet leuchtet pulsierend
  *   2. Randschicht aus warmem Stein (etwas breiter → kleine Überhang-Kante)
  *   3. Erdschicht
  *   4. Steinschicht mit herausstehenden Steinbrocken
@@ -42,36 +42,42 @@ function standardMaterial(color, extra = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, ...extra });
 }
 
-/** Kartenplatte: Oberseite = Gebietskarte, Seiten = Randfarbe. */
-function createMapSlab(painter) {
-  const side = standardMaterial(COLORS.rim);
-  const top = new THREE.MeshStandardMaterial({ map: painter.texture, roughness: 0.92, metalness: 0 });
-  // Reihenfolge der Box-Seiten: +x, −x, +y (oben), −y, +z, −z
-  const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(BOARD_SIZE, TILE_TOP, BOARD_SIZE),
-    [side, side, top, side, side, side],
-  );
+/** Unterbau der Karte (Seiten in Randfarbe, Oberseite wird vom Gelände verdeckt). */
+function createMapSlab() {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(BOARD_SIZE, TILE_TOP, BOARD_SIZE), standardMaterial(COLORS.rim));
   mesh.position.y = TILE_TOP / 2;
   mesh.receiveShadow = true;
-  mesh.name = 'mapSlab';
+  mesh.raycast = () => {}; // angetippt wird das Gelände
   return mesh;
 }
 
-/** Leuchtschicht über der Karte (nur das ausgewählte Gebiet leuchtet). */
-function createGlow(painter) {
-  const mat = new THREE.MeshBasicMaterial({
-    color: 0xfff0b0,
-    alphaMap: painter.glowTexture,
-    transparent: true,
-    opacity: 0.6,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
+/**
+ * Gelände: fein unterteilte Fläche, nach dem Höhenprofil angehoben, mit der
+ * gemalten Gebietskarte als Textur. Die Auswahl leuchtet über emissiveMap.
+ */
+function createTerrainMesh(painter, terrain) {
+  const SEG = 200;
+  const geo = new THREE.PlaneGeometry(BOARD_SIZE, BOARD_SIZE, SEG, SEG);
+  geo.rotateX(-Math.PI / 2); // liegt jetzt in x/z, v=1 der Textur = Norden (z = −HALF)
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i) / (BOARD_SIZE / 2);
+    const v = pos.getZ(i) / (BOARD_SIZE / 2);
+    pos.setY(i, TILE_TOP + 0.002 + terrain.heightAt(u, v));
+  }
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({
+    map: painter.texture,
+    emissive: 0xfff0b0,
+    emissiveMap: painter.glowTexture,
+    emissiveIntensity: 0.5,
+    roughness: 0.93,
+    metalness: 0,
   });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(BOARD_SIZE, BOARD_SIZE), mat);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = TILE_TOP + 0.004;
-  mesh.renderOrder = 2;
-  mesh.raycast = () => {}; // nicht antippbar
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.castShadow = true;
+  mesh.name = 'terrain';
   return mesh;
 }
 
@@ -168,16 +174,17 @@ function createContactShadow(size) {
 /**
  * Baut das komplette Brett.
  * @param {object} painter Ergebnis von createMapPainter()
+ * @param {object} terrain Ergebnis von createTerrain()
  * @returns {{ group, shadow, size, update(timeSec) }}
  */
-export function createBoard(painter) {
+export function createBoard(painter, terrain) {
   const size = BOARD_SIZE;
   const group = new THREE.Group();
   group.name = 'board';
 
-  group.add(createMapSlab(painter));
-  const glow = createGlow(painter);
-  group.add(glow);
+  group.add(createMapSlab());
+  const ground = createTerrainMesh(painter, terrain);
+  group.add(ground);
 
   // Schichten: Breite, Höhe, Oberkante
   group.add(createLayer(size + 0.4, 0.28, 0, COLORS.rim, 0.1));
@@ -199,7 +206,7 @@ export function createBoard(painter) {
     const s = 1 - bob * 0.6;
     shadow.scale.set(s, s, 1);
     shadow.material.opacity = baseShadowOpacity - bob * 1.5;
-    glow.material.opacity = 0.45 + 0.3 * (0.5 + 0.5 * Math.sin(timeSec * 4.5));
+    ground.material.emissiveIntensity = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(timeSec * 4.5));
   }
 
   return { group, shadow, size, update };

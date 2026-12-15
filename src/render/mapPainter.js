@@ -27,8 +27,9 @@ const toRgb = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
  * @param {{locate:(u,v)=>number}} gen    Ergebnis von generateMap()
  * @param {{territories:Array}} mapData   state.map
  * @param {number} resolution             Texturgröße in Pixeln
+ * @param {{heightAt:(u,v)=>number}} terrain Höhenprofil (Fels-/Schneefarbe an Bergen)
  */
-export function createMapPainter(gen, mapData, resolution = 1024) {
+export function createMapPainter(gen, mapData, resolution, terrain) {
   const R = resolution;
   const P = R * R;
   const uvOf = (i) => (i + 0.5) / R * 2 - 1;
@@ -37,6 +38,7 @@ export function createMapPainter(gen, mapData, resolution = 1024) {
   const pixId = new Int16Array(P);
   const water = new Float32Array(P);
   const grain = new Uint8Array(P);
+  const height = new Float32Array(P);
   const rng = mulberry32(4242);
   for (let y = 0; y < R; y++) {
     const v = uvOf(y);
@@ -45,6 +47,7 @@ export function createMapPainter(gen, mapData, resolution = 1024) {
       const i = y * R + x;
       pixId[i] = gen.locate(u, v);
       water[i] = waterDepth(u, v);
+      height[i] = terrain.heightAt(u, v);
       grain[i] = Math.floor(rng() * 255);
     }
   }
@@ -85,7 +88,7 @@ export function createMapPainter(gen, mapData, resolution = 1024) {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
 
-  const terrain = mapData.territories.map((t) => {
+  const baseRgb = mapData.territories.map((t) => {
     const c = terrainColor(t);
     // THREE.Color ist linear → zurück nach sRGB für die Canvas-Pixel
     return toRgb(c.getHex());
@@ -97,7 +100,7 @@ export function createMapPainter(gen, mapData, resolution = 1024) {
    */
   function paint(owners) {
     const ownerRgb = owners.map((o) => (o ? toRgb(CIV_COLORS[o]) : NEUTRAL_RGB));
-    const fills = terrain.map((base, id) => {
+    const fills = baseRgb.map((base, id) => {
       const oc = ownerRgb[id];
       const k = owners[id] ? 0.42 : 0.5;
       return [0, 1, 2].map((c) => base[c] * (1 - k) + oc[c] * k);
@@ -109,7 +112,7 @@ export function createMapPainter(gen, mapData, resolution = 1024) {
       let r;
       let g;
       let b;
-      if (d <= 1) {
+      if (d === 0) {
         [r, g, b] = INK;
       } else {
         const f = fills[id];
@@ -123,6 +126,16 @@ export function createMapPainter(gen, mapData, resolution = 1024) {
           g = g * (1 - s) + oc[1] * dark * s;
           b = b * (1 - s) + oc[2] * dark * s;
         }
+        // Berge: Fels nach oben, Schnee auf den Gipfeln
+        const h = height[i];
+        if (h > 0.12) {
+          const rock = Math.min(1, (h - 0.12) / 0.16) * 0.75;
+          r = r * (1 - rock) + 146 * rock; g = g * (1 - rock) + 138 * rock; b = b * (1 - rock) + 126 * rock;
+          if (h > 0.36) {
+            const snow = Math.min(1, (h - 0.36) / 0.06);
+            r = r * (1 - snow) + 245 * snow; g = g * (1 - snow) + 245 * snow; b = b * (1 - snow) + 248 * snow;
+          }
+        }
         const w = water[i];
         if (w > 0) {
           // Wasser: dunkler zur Mitte, helles Ufer
@@ -131,6 +144,10 @@ export function createMapPainter(gen, mapData, resolution = 1024) {
         } else if (w > -0.008) {
           r = r * 0.85 + 230 * 0.15; g = g * 0.85 + 215 * 0.15; b = b * 0.85 + 170 * 0.15;
         }
+      }
+      if (d === 1 || d === 2) {
+        const k = d === 1 ? 0.92 : 0.38; // weiche Kante der Grenzlinie (weniger Treppen)
+        r = r * (1 - k) + INK[0] * k; g = g * (1 - k) + INK[1] * k; b = b * (1 - k) + INK[2] * k;
       }
       const gr = 0.94 + (grain[i] / 255) * 0.08; // Papier-Körnung
       const o = i * 4;

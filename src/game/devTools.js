@@ -31,7 +31,7 @@ export function randomOrders(state, seed, config) {
   const rng = mulberry32(seed);
   let orders = [];
   for (const p of state.players.filter((pl) => pl.alive)) {
-    const own = state.territories.filter((t) => t.owner === p.id && !t.fort);
+    const own = state.territories.filter((t) => t.owner === p.id);
     for (const t of own) {
       if (rng() < 0.4) continue;
       const avail = availableTroops(state, orders, p.id, t.id);

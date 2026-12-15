@@ -7,7 +7,8 @@
  *
  * Regeln beim Planen:
  *   - Ziel muss direkt benachbart sein (1 Schritt).
- *   - Truppen in einem Fort sind statisch → können nicht ziehen.
+ *   - Die feste Fort-Grundstärke (15) zieht nie; alle Truppen auf dem Fort-Gebiet
+ *     darüber hinaus sind normal beweglich.
  *   - Verfügbar sind nur Truppen, die zu Rundenbeginn auf dem Feld standen,
  *     abzüglich ruhender und bereits verplanter Truppen (Ruhe-Regel: in dieser
  *     Runde ankommende Truppen zählen nie als verfügbar).
@@ -20,7 +21,7 @@ import { getPlayer } from './state.js';
 /** Verfügbare (bewegbare) Truppen auf einem Feld für die Planung. */
 export function availableTroops(state, orders, playerId, from) {
   const t = state.territories[from];
-  if (!t || t.owner !== playerId || t.fort) return 0;
+  if (!t || t.owner !== playerId) return 0;
   const planned = orders
     .filter((o) => o.playerId === playerId && o.from === from)
     .reduce((sum, o) => sum + o.troops, 0);
@@ -40,7 +41,6 @@ export function validateOrder(state, orders, draft, config) {
   const dst = state.territories[to];
   if (!src || !dst) return { ok: false, reason: 'Unbekanntes Gebiet.' };
   if (src.owner !== playerId) return { ok: false, reason: 'Das Startgebiet gehört dir nicht.' };
-  if (src.fort) return { ok: false, reason: 'Truppen im Fort sind statisch und können nicht ziehen.' };
   if (!state.map.territories[from].neighbors.includes(to)) {
     return { ok: false, reason: 'Nur auf direkt benachbarte Gebiete.' };
   }
