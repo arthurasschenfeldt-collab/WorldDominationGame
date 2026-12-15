@@ -10,16 +10,16 @@ schwebenden Diorama-Brett mit 7×7 Gebieten um die Hauptstädte der anderen.
 Meilenstein 3: organische Gebietskarte (45 Gebiete) im Stil einer historischen Landkarte,
 vier Zivilisationen mit je 7 Start-Gebieten, kräftige Besitzfarben, verborgene Truppenzahlen auf fernen Gebieten (Nebel),
 Forts als graue Wehrtürme mit Schützen („15+X“) und die komplette Spiellogik.
-Historischer Brettspiel-Look: flaches Brett mit Holzrahmen in den Wolken, Pergament-Karte mit Höhenlinien
-und Gebietsnamen, realistische Helme und gerüstete Turmwächter, freie 360°-Drehung mit Kompass.
-Über 🧪 oben rechts lassen sich Testrunden ausführen.
+Historischer Brettspiel-Look: Pergament-Karte mit Höhenlinien und Gebietsnamen, umgeben von „unerkundetem Land“
+im Stil alter Strategiekarten, realistische Helme und gerüstete Turmwächter, freie 360°-Drehung mit Kompass.
+Über den Regler-Knopf oben rechts lassen sich Testrunden ausführen.
 
 **Regel-Tests:** https://arthurasschenfeldt-collab.github.io/WorldDominationGame/tests.html
 Spielregeln und Roadmap: [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md).
 
 ## Bedienung
 - **1 Finger:** Brett verschieben
-- **2 Finger:** zoomen und frei um 360° drehen (auch wie ein Drehregler)
+- **2 Finger:** zoomen, frei um 360° drehen (auch wie ein Drehregler) und gemeinsam hoch/runter schieben = nach vorne/hinten fahren
 - **🧭 unten rechts:** sanft nach Norden ausrichten
 - **Tippen:** Gebiet auswählen (Info-Karte unten links)
 - **⟲ unten rechts:** Ansicht zurücksetzen

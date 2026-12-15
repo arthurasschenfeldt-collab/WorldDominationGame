@@ -60,6 +60,8 @@ export const CONFIG = Object.freeze({
       panSpeed: 0.95,
       zoomSpeed: 0.9,
       twistInertia: 0.86,    // Nachlauf der Zwei-Finger-Drehung je Bild (0 = sofort stopp)
+      forwardSpeed: 0.012,   // Vor/Zurück mit 2 Fingern hoch/runter (Einheiten je Bildschirmpixel)
+      panMargin: 0.15,       // Blickpunkt darf so weit (3D-Einheiten) über den Kartenrand hinaus
       zoomSmoothing: 0.72,   // Glättung des Zooms je Bild (0 = sofort, näher an 1 = weicher)
       resetSpeed: 5,         // Tempo der Rückdrehung nach Norden (Kompass)
     }),
@@ -82,11 +84,16 @@ export const CONFIG = Object.freeze({
       babylon: 0x12924a,     // Smaragdgrün
       neutral: 0x9b9384,     // Steingrau (neutrale Gebiete: helles Pergament, graue Kante)
     }),
-    // Wolken: nur außerhalb des Rahmens und unterhalb der Spielfläche
-    clouds: Object.freeze({
-      clearance: 0.4,        // Mindestabstand (3D-Einheiten) jeder Wolke zum Rahmen
-      maxTop: -0.35,         // höchster Punkt einer Wolke (Kartenoberfläche liegt bei +0.1)
-      underTop: -0.55,       // höchster Punkt der Wolkendecke unter dem Brett
+    // Umgebung rund um die Karte: „unerkundetes Land“ im Stil alter Strategiekarten
+    surroundings: Object.freeze({
+      size: 46,              // Seitenlänge der bemalten Umgebungsfläche (3D-Einheiten)
+      paper: 0xcbb68f,       // Pergament-Grundton der Umgebung (gedämpfter als die Karte)
+      ink: 0x5a4330,         // Tinte der Skizzen (Berge, Bäume, Wellen, Waben)
+      haze: 0xe9dcc0,        // Dunst in der Ferne (Nebel & Horizont)
+      fogNear: 24,           // ab hier verblasst die Umgebung im Dunst …
+      fogFar: 70,            // … bis sie hier ganz im Dunst verschwindet
+      cloudDrift: 0.004,     // Zuggeschwindigkeit der Nebelschwaden über dem unerkundeten Land
+      edgeMist: 0.55,        // Breite des weichen Nebelsaums direkt am Kartenrand (3D-Einheiten)
     }),
     sky: Object.freeze({
       top: '#7fbfee',        // klares Himmelblau

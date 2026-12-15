@@ -12,7 +12,7 @@ import { createDecorations } from './decorations.js';
 import { createMonuments } from './monuments.js';
 import { createMarkers } from './markers.js';
 import { createTerrain } from './terrain.js';
-import { createClouds } from './clouds.js';
+import { createSurroundings } from './surroundings.js';
 
 /**
  * @param {HTMLCanvasElement} canvas
@@ -80,15 +80,15 @@ export function createScene(canvas, gen, mapData) {
   board.group.add(monuments.group);
   const markers = createMarkers(mapData, monuments.capitalTop, terrain);
   board.group.add(markers.group);
-  const clouds = createClouds();
-  scene.add(clouds.group); // außerhalb des Bretts → schwebt nicht mit
+  const surroundings = createSurroundings(scene); // unerkundetes Land rund um die Karte + Ferndunst
+  scene.add(surroundings.group);
 
   /** Pro Frame aufrufen (Zeit in Sekunden). */
   function update(timeSec) {
     board.update(timeSec);
     monuments.update(timeSec);
     markers.update(timeSec);
-    clouds.update(timeSec);
+    surroundings.update(timeSec);
   }
 
   return { renderer, scene, board, painter, markers, decorations, update };

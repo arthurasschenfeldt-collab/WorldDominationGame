@@ -174,15 +174,18 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 | A22 | **Wasser** | Nil, Euphrat und die Ägäis-Bucht sind nur Optik. Sie blockieren keine Züge. | Später echte Flüsse/Küsten mit Effekt? |
 | A24 | **Gelände (Hügel/Berge)** | Rein optisch, ohne Spieleffekt. Das Relief wird je Symmetrie-Klasse gewählt (gespiegelte Gebiete sehen gleich aus). Um Helme, Forts, Hauptstädte, Wasser und den Kartenrand bleibt es flach. | Sollen Berge später Verteidigungsboni geben? |
 | A25 | **Hauptstädte als Städte** | Das Wahrzeichen steht etwas kleiner im Zentrum, darum Häuserringe, Stadtmauer mit Türmen und landestypische Extras (Ägypten zusätzlich Hafenstege am Nil). Rein optisch. | – |
-| A26 | **Wolken-Horizont** | Wolken und Nebelschwaden schweben außerhalb und unterhalb der Kartenkante und ziehen langsam. Sie verdecken das Spielfeld nicht. | – |
+| A26 | **Umgebung** | *(ersetzt im 5. Upgrade)* Statt Wolken-Horizont liegt rund um die Karte „unerkundetes Land“ (siehe A35). | – |
 | A27 | **Kamera 360°** | *(geändert im 4. Upgrade)* Freie Drehung um die Hochachse ohne Grenze. Die **Neigung ist fest** (`view.camera.fixedPolar`, schräge Brettspiel-Sicht ≈ 50°), damit nichts kippt. Der Kompass-Knopf dreht nur die Ausrichtung zurück, ⟲ stellt die ganze Startansicht wieder her. | – |
 | A28 | **Besitzfarbe an Miniaturen** | Gebäude, Stadtmauern und Hafenstege werden in der Besitzfarbe ihres Gebiets getönt und ändern sich bei Eroberung mit. Bäume, Felsen und Gelände bleiben natürlich. | – |
 | A29 | **Wächter auf Forts** | Statt eines Schützen steht ein gerüsteter Wächter mit Speer, Schild und Helm im Stil des Besitzers auf dem Turm. Neutral trägt er graue Eisenrüstung. Rein optisch, die Fort-Regel (15 + X) bleibt unverändert. | – |
 | A30 | **Gebietsnamen auf der Karte** | Namen stehen in Kursivschrift unter dem Anker jedes Gebiets, Hauptstädte fett in Großbuchstaben. | – |
 | A31 | **Lesbarkeits-Regel für Details** | Deko (Bäume, Büsche, Felsen, Weiler, Ufer-Schilf, Brücken) steht nur auf freien Flächen. Sie hält Abstand zu Gebietsnamen, Grenzen (≥ 2 Rasterzellen), Ankern mit Helm, Fort und Zahlen, Hauptstädten und Wasser. Unter Namen bleibt das Gelände flach. Stadthäuser meiden den Stadtnamen. | – |
 | A32 | **Kamera-Gefühl** | Verschieben und Drehen mit Trägheit (Damping), Zwei-Finger-Drehung mit weichem Nachlauf, geglätteter Zoom. Beim Wechsel 1 ↔ 2 Finger wird der Bezugspunkt neu gesetzt, damit nichts springt. Alle Werte stehen in `config.js` unter `view.camera`. | Feintuning nach Tests auf echten Geräten |
-| A33 | **Wolken-Abstand** | Jeder Wolkenballen liegt samt Animation entweder ≥ `view.clouds.clearance` (0,4) außerhalb des Rahmens und mit Oberkante unter `maxTop` (−0,35), oder als Decke ganz unter dem Brett (Oberkante unter `underTop`, −0,55). Keine flachen Nebel-Bildtafeln mehr, weil sie sich aus manchen Blickwinkeln vor das Brett schoben. | – |
+| A33 | **Wolken-Abstand** | *(entfällt im 5. Upgrade)* Die schwebenden Wolken wurden durch das unerkundete Land ersetzt. Dessen Nebelschwaden liegen nie höher als die Kartenoberfläche und sind über der Karte ausgeblendet. | – |
 | A34 | **Besitzfarben** | Kräftige, eindeutige Farben in `view.colors`: Rom Kaiserrot, Ägypten Safrangelb, Griechenland Königsblau, Babylon Smaragdgrün. Gebietsflächen bestehen zu 78 % aus der Besitzfarbe, neutrale Gebiete sind helles Pergament mit grauer Kante. | – |
+| A35 | **Unerkundetes Land** | Die Karte endet bündig ohne Rahmen. Rundherum liegt auf gleicher Höhe eine große Pergamentfläche im Stil unerkundeter Strategiekarten: feines Wabenraster, skizzierte Berge, Wälder, Hügel, Wellen und Schiffe, Windrose, Kartusche „Terra incognita“, weicher Nebelsaum am Kartenrand, ziehende Nebelschwaden und Ferndunst. Werte in `view.surroundings`. Rein optisch. | Soll das unerkundete Land später echte Karte werden (größere Welt)? |
+| A36 | **Vor/Zurück** | Zwei Finger gemeinsam nach oben fahren den Blick nach vorne in die Karte, nach unten zurück (weich, `view.camera.forwardSpeed`). Der Blickpunkt bleibt höchstens `panMargin` (0,15) über dem Kartenrand. 1 Finger verschiebt weiterhin frei. | – |
+| A37 | **Kartensymbole** | Hauptstadtnamen tragen eine kleine goldene Krone. Die Info-Karte zeigt je Zeile ein feines Linien-Symbol (Schild, Helm, Mond, Ähre, Krone, Turm, Pfeil, Fahne, Verbindungen). Alle Symbole liegen auf freien Flächen (Namensfläche inkl. Krone wird freigehalten). | – |
 | A23 | **Kartenform** | Feste Karte (gleicher `mapSeed`), spiegelsymmetrisch für Fairness. Größere Base-Gebiete in den Ecken, neutrale Mitte mit großem Zentrum („Rabenkamm“). | Soll es später mehrere Karten zur Auswahl geben? |
 
 ---
@@ -208,6 +211,14 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
   - Jedes Monument trägt eine wehende Flagge in der Erkennungsfarbe.
 - **Fort:** grauer, fein gemauerter Wehrturm auf einer achteckigen Bastion mit Zinnen, Gesimsbändern und Schießscharten. Oben steht ein **Schütze** in Besitzfarbe, darüber `15` oder `15+X` (im Nebel „?“). Auf einem Fort gibt es **keinen Helm**.
 - **Um den Anker bleibt Platz frei** von Deko, damit Fort, Helm und Monument immer gut sichtbar sind.
+
+### Unerkundetes Land & Vor/Zurück (5. Upgrade nach M3)
+
+- **Kein Kasten mehr:** Holzrahmen, Bodenplatte und das Schweben sind entfernt. Die Karte endet bündig, eine feine Tuschelinie umrahmt sie.
+- **Umgebung:** unerkundetes Land im Stil alter Strategiekarten (A35). Es nimmt den ganzen Bereich rund um die Karte ein und verblasst in der Ferne im warmen Dunst.
+- **Kamera:** feste schräge Neigung, 360° drehen, mit 2 Fingern hoch/runter nach vorne/hinten fahren (A36).
+- **Antippen:** Rückfall auf die Kartenebene, falls ein Strahl exakt auf einer Dreieckskante des Geländes landet. Damit greift jeder Tipp.
+- **Symbole:** Krone an Hauptstädten, Linien-Icons in der Info-Karte (A37).
 
 ### Klarheit & Bedienung (4. Upgrade nach M3)
 

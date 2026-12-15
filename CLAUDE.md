@@ -35,7 +35,7 @@ src/main.js              verbindet Config, Zustand, Szene, Kamera, Antippen, Pan
 
 src/game/                REINE Logik/Daten (kein Three.js, kein DOM, kein Math.random)
   config.js              zentrale Spiel-/Balancing-Werte + view (Kamera inkl. fixedPolar, Licht, Himmel,
-                         Besitzfarben view.colors, Wolken-Abstände view.clouds – nur Zahlen/Farben)
+                         Besitzfarben view.colors, Umgebung view.surroundings – nur Zahlen/Farben)
   rng.js                 mulberry32 + randInt
   civilizations.js       4 Zivilisationen (id, Name, feste Ecke, Hypetext)
   names.js               Gebietsnamen (Base historisch, Mitte erfunden)
@@ -56,13 +56,16 @@ src/render/              Three.js-Darstellung
   biomes.js              Landschaft je Gebiet (Base = Zivilisation, neutral → nächste Ecke)
   terrain.js             Höhenprofil (Hügel/Berge, flach um Anker/Hauptstadt/Wasser/Rand): heightAt, slopeAt, peaks
   water.js               Nil, Euphrat, Ägäis-Bucht (nur Optik), waterDepth(), riverPoint()
-  mapLabels.js           Gebietsnamen: Position/Größe/Freihaltefläche (mapLabels, onLabel) für Maler, Gelände, Deko, Städte
+  mapLabels.js           Gebietsnamen: Position/Größe/Freihaltefläche inkl. Krone bei Hauptstädten (mapLabels, onLabel)
   mapPainter.js          malt die Karte als 1024²-Pergament-Textur (Flecken, gedeckte Besitzfarben, Grenzband,
                          Tuschelinien, Höhenlinien/Schraffur, Uferlinien, Gebietsnamen),
                          paint(owners), setSelected(id) (Leucht-Maske), idAt(u,v)
   geometryUtils.js       part()/mergeParts(): Grundformen → 1 Geometrie mit Vertex-Farben; bevelBox, lathe
-  board.js               flaches Brett: Gelände-Mesh (200² Segmente, Textur, Auswahl über emissiveMap),
-                         dünne Platte, Nussholz-Rahmen mit Goldeinlage, Messingecken, Kompass-Medaillon
+  board.js               die Karte: Gelände-Mesh (200² Segmente, Textur, Auswahl über emissiveMap), endet bündig
+                         (kein Rahmen, kein Schweben)
+  surroundings.js        „unerkundetes Land“ rund um die Karte: bemalte Pergamentfläche (Waben, Skizzen,
+                         Windrose, Kartusche, Nebelsaum), ziehende Nebelschwaden (über der Karte ausmaskiert),
+                         Ferndunst (scene.fog)
   decorations.js         Deko je Gebiet auf Geländehöhe (Baumgruppen, Weiler, Gehöfte, Felsen, Bergwald), Boote;
                          gibt { group, recolor(owners, colors) } zurück
   cities.js              Hauptstädte: 4 Häuserringe (abgestufte Höhen), Hauptstraßen, Mauer mit Toren/Türmen, Hafen
@@ -71,23 +74,23 @@ src/render/              Three.js-Darstellung
   monuments.js           4 Wahrzeichen (verkleinert) am Hauptstadt-Anker + Flaggen, capitalTop
   helmets.js             realistische Helme (Galea, Nemes, korinthisch, Spangenhelm) + neutraler Marker,
                          helmetMaterial (metallisch), guardGeometry(owner) = gerüsteter Turmwächter
-  clouds.js              Wolken: Kranz um den Rahmen, Decke darunter, ziehender Horizont; jeder Ballen wird
-                         gegen config.view.clouds geprüft (keepOutside/keepUnder/keepFar), keine Nebel-Sprites
   markers.js             sync(state, visibleIds): Helme (nur >0 und sichtbar), Plaketten in Besitzfarbe mit Goldrand
                          (Aufpoppen), Forts + Wächter mit geteilter Plakette „15 | +X“, Mond-Medaillon für Ruhe;
                          im Nebel KEINE Anzeige (kein „?“)
   scene.js               Renderer, Licht, Umgebungsspiegelung (RoomEnvironment), baut alles zusammen
   camera.js              MapControls (Werte aus config.view.camera): FESTE Neigung, freie 360°-Drehung, Twist-Geste
-                         mit Nachlauf, geglätteter Zoom, Zoom-/Pan-Grenzen, resetNorth(), getAzimuth(), getPolar()
+                         mit Nachlauf, 2-Finger-Vor/Zurück (moveForward), geglätteter Zoom, Zoom-/Pan-Grenzen,
+                         resetNorth(), getAzimuth(), getPolar()
 
 src/ui/                  DOM-Oberfläche
   errorBanner.js         Fehler-Banner (klassisches Skript, kein Modul)
-  tapPicker.js           Tap-Erkennung (≤12 px, ≤550 ms, 1 Finger) + Raycast → Gebiets-id (über painter.idAt)
-  tileInfo.js            Info-Karte zum gewählten Gebiet (nebel-bewusst)
+  tapPicker.js           Tap-Erkennung (≤12 px, ≤550 ms, 1 Finger) + Raycast → Gebiets-id (über painter.idAt),
+                         Rückfall auf die Kartenebene, wenn der Strahl nichts trifft
+  tileInfo.js            Info-Karte zum gewählten Gebiet (nebel-bewusst), Linien-Icons je Zeile
   devPanel.js            🧪 Vorschau-Panel (Ansicht wechseln, Testrunde, Schlaf, Truppen, Neues Spiel)
 
 tests/                   harness.js (Mini-Test-Runner), helpers.js, map.test.js, rules.test.js, architecture.test.js
-docs/GAME_DESIGN.md      Spielregeln, Annahmen (A1–A34), Darstellung, Roadmap
+docs/GAME_DESIGN.md      Spielregeln, Annahmen (A1–A37), Darstellung, Roadmap
 vendor/                  später: Three.js lokal für die Offline-PWA
 ```
 
@@ -106,7 +109,7 @@ vendor/                  später: Three.js lokal für die Offline-PWA
 - **Besitzwechsel:** main.js ruft `painter.paint(owners)` und `decorations.recolor(owners, CIV_COLORS)` gemeinsam auf.
 - **Kompass-Knopf** (`#btn-compass` in index.html): Die SVG-Rose wird jedes Bild um `rig.getAzimuth()` gedreht.
 - **HUD-Stil:** Pergament-Karten (`--parchment`, Messingrand `--brass`, Serifenschrift `--serif`) und runde Holz-Knöpfe (`--wood`) mit SVG-Linien-Icons – keine Emojis in Bedienelementen.
-- **Wolken prüfen:** Neue Wolken immer über die Regeln in clouds.js anlegen. Für einen Check `clouds.puffs` über die Animationszeit gegen `view.clouds` prüfen.
+- **Umgebung:** Alles in surroundings.js liegt außerhalb der Karte und nie höher als die Kartenoberfläche (TILE_TOP). Neue Kartenschmuck-Elemente dort auf die Pergamentfläche malen.
 - `window.__game` (getState/select/getSelected/getViewer/idAt/getAzimuth/getCamera/getPolar) ist nur für Browser-Tests gedacht.
 - **Gesten testen:** Playwright + CDP `Input.dispatchTouchEvent` mit mehreren Touch-Punkten. Die Kameraposition je Schritt über `__game.getCamera()` aufzeichnen und auf Sprünge prüfen.
 
@@ -158,6 +161,14 @@ vendor/                  später: Three.js lokal für die Offline-PWA
   - Kein „?“ mehr.
   - Edle Plaketten (`15 | +X`, Mond-Medaillon).
   - HUD im Pergament-/Holz-Stil mit SVG-Icons.
+  - 51 Tests.
+- **5. Upgrade (unerkundetes Land & Vor/Zurück) abgeschlossen:**
+  - Rahmen entfernt, die Karte endet bündig.
+  - Rundherum unerkundetes Land (Pergament, Waben, Skizzen, Windrose, Kartusche, Nebelsaum, Dunst).
+  - 2-Finger-Vor/Zurück.
+  - Robuster Tap (Ebenen-Rückfall).
+  - Krone an Hauptstädten, Icons in der Info-Karte.
+  - Wolken-Modul entfernt.
   - 51 Tests.
 
 ## Nächste Session: Meilenstein 4 – Spielbare Partie gegen 3 KIs

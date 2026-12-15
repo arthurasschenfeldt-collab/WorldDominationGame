@@ -31,7 +31,8 @@ export function mapLabels(mapData) {
       v: t.anchor.v + (capital ? 62 : 40) * PX, // unterhalb des Ankers (Helm/Fort)
       size,
       capital,
-      halfW: (text.length * charW) / 2 * PX + 6 * PX,
+      // Hauptstädte: Platz für die Krone links neben dem Namen einplanen
+      halfW: (text.length * charW) / 2 * PX + 6 * PX + (capital ? size * 1.3 * PX : 0),
       halfH: size / 2 * PX + 4 * PX,
     };
   });

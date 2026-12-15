@@ -6,6 +6,7 @@
  *   2 Finger auseinander/zusammen    → zoomen
  *   2 Finger drehen (wie ein Regler) → Brett um volle 360° drehen
  *   2 Finger gemeinsam seitlich       → ebenfalls drehen (MapControls)
+ *   2 Finger gemeinsam hoch/runter    → auf der Karte nach vorne/hinten fahren
  *   Maus: links = verschieben, rechts = drehen, Rad = zoomen
  *
  * Grenzen: Die Neigung ist FEST (config.view.camera.fixedPolar, schräge Brettspiel-Sicht),
@@ -50,7 +51,7 @@ export function createCameraRig(canvas, boardSize) {
   controls.minDistance = C.minDistance;
   controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 
-  const panLimit = boardSize / 2;
+  const panLimit = boardSize / 2 + C.panMargin; // Blickpunkt bleibt über der Karte
   let fitDistance = 14;
   let resetGoal = null; // Ziel-Azimut der sanften Rückdrehung
 
@@ -64,6 +65,7 @@ export function createCameraRig(canvas, boardSize) {
   function resetView() {
     resetGoal = null;
     twistVelocity = 0;
+    forwardVelocity = 0;
     shownDistance = null;
     controls.target.set(0, TARGET_Y, 0);
     const offset = new THREE.Vector3().setFromSphericalCoords(fitDistance * START_ZOOM, START_POLAR, START_AZIMUTH);
@@ -99,6 +101,18 @@ export function createCameraRig(canvas, boardSize) {
     return spherical.phi;
   }
 
+  /** Blickpunkt und Kamera waagerecht in Blickrichtung verschieben (vor > 0, zurück < 0). */
+  const fwd = new THREE.Vector3();
+  function moveForward(dist) {
+    fwd.copy(controls.target).sub(camera.position);
+    fwd.y = 0;
+    if (fwd.lengthSq() < 1e-8) return;
+    fwd.setLength(dist);
+    controls.target.add(fwd);
+    camera.position.add(fwd);
+    clampPan();
+  }
+
   /** Kompass-Knopf: sanft zurück nach Norden drehen (Zoom/Position bleiben). */
   function resetNorth() {
     resetGoal = START_AZIMUTH;
@@ -111,15 +125,25 @@ export function createCameraRig(canvas, boardSize) {
   // damit beim Wechsel 1 ↔ 2 Finger nichts springt.
   const touches = new Map();
   let lastAngle = null;
+  let lastMidY = null;          // Mittelpunkt der zwei Finger (für Vor/Zurück)
   let twistVelocity = 0;
+  let forwardVelocity = 0;      // gesammelte Vor/Zurück-Bewegung (3D-Einheiten)
   const angleOf = () => {
     const [a, b] = [...touches.values()];
     return Math.atan2(b.y - a.y, b.x - a.x);
   };
+  const midYOf = () => {
+    const [a, b] = [...touches.values()];
+    return (a.y + b.y) / 2;
+  };
+  const reanchor = () => {
+    lastAngle = touches.size === 2 ? angleOf() : null;
+    lastMidY = touches.size === 2 ? midYOf() : null;
+  };
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    lastAngle = touches.size === 2 ? angleOf() : null;
+    reanchor();
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!touches.has(e.pointerId)) return;
@@ -132,10 +156,15 @@ export function createCameraRig(canvas, boardSize) {
     lastAngle = angle;
     resetGoal = null;
     if (Math.abs(d) < 0.5) twistVelocity -= d; // große Sprünge (Finger vertauscht) ignorieren
+    // Vor/Zurück: beide Finger gemeinsam hoch = nach vorne (in die Karte hinein)
+    const midY = midYOf();
+    const dy = midY - lastMidY;
+    lastMidY = midY;
+    if (Math.abs(dy) < 80) forwardVelocity -= dy * C.forwardSpeed;
   });
   const lift = (e) => {
     touches.delete(e.pointerId);
-    lastAngle = touches.size === 2 ? angleOf() : null;
+    reanchor();
   };
   canvas.addEventListener('pointerup', lift);
   canvas.addEventListener('pointercancel', lift);
@@ -185,6 +214,12 @@ export function createCameraRig(canvas, boardSize) {
 
   /** Pro Frame aufrufen (Damping, Twist-Nachlauf, Zoom-Glättung, Rückdrehung). dt in Sekunden. */
   function update(dt = 1 / 60) {
+    if (Math.abs(forwardVelocity) > 1e-5) {
+      // weich nach vorne/hinten fahren (Blickrichtung waagerecht), Grenzen über clampPan
+      const step = forwardVelocity * Math.max(1 - Math.pow(C.twistInertia, dt * 60), 0.35);
+      moveForward(step);
+      forwardVelocity -= step;
+    }
     if (Math.abs(twistVelocity) > 1e-5) {
       // Hälfte sofort, Rest klingt weich aus (bildratenunabhängig)
       const share = 1 - Math.pow(C.twistInertia, dt * 60);

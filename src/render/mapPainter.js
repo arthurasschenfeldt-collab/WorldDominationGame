@@ -58,6 +58,26 @@ function stainNoise(R, seed) {
   return out;
 }
 
+/** Kleine Krone als Kartensymbol über Hauptstadt-Namen (Tinte mit Goldfüllung). */
+function drawCrown(ctx, x, y, s) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x - s, y + s * 0.5);
+  ctx.lineTo(x - s, y - s * 0.2);
+  ctx.lineTo(x - s * 0.5, y + s * 0.15);
+  ctx.lineTo(x, y - s * 0.55);
+  ctx.lineTo(x + s * 0.5, y + s * 0.15);
+  ctx.lineTo(x + s, y - s * 0.2);
+  ctx.lineTo(x + s, y + s * 0.5);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(214, 170, 70, 0.95)';
+  ctx.fill();
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(48, 32, 20, 0.9)';
+  ctx.stroke();
+  ctx.restore();
+}
+
 /**
  * @param {{locate:(u,v)=>number}} gen    Ergebnis von generateMap()
  * @param {{territories:Array}} mapData   state.map
@@ -239,6 +259,7 @@ export function createMapPainter(gen, mapData, resolution, terrain) {
       ctx.strokeText(text, l.x, l.y);
       ctx.fillStyle = 'rgba(48, 32, 20, 0.88)';
       ctx.fillText(text, l.x, l.y);
+      if (l.capital) drawCrown(ctx, l.x - ctx.measureText(text).width / 2 - l.size * 0.75, l.y, l.size * 0.45);
     }
     texture.needsUpdate = true;
   }

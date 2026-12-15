@@ -8,7 +8,7 @@
  * Dadurch bleiben Verschieben (1 Finger ziehen) und Zoomen (2 Finger) ungestört.
  */
 import * as THREE from 'three';
-import { localToUv } from '../render/layout3d.js';
+import { localToUv, TILE_TOP } from '../render/layout3d.js';
 
 const TAP_MOVE_PX = 12;
 const TAP_MAX_MS = 550;
@@ -56,6 +56,8 @@ export function createTapPicker(canvas, getCamera, boardGroup, idAt, onTap) {
   const raycaster = new THREE.Raycaster(); // sieht nur Ebene 0 → Sprites werden ignoriert
   const ndc = new THREE.Vector2();
   const local = new THREE.Vector3();
+  const plane = new THREE.Plane();
+  const up = new THREE.Vector3(0, 1, 0);
 
   function pick(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
@@ -69,6 +71,14 @@ export function createTapPicker(canvas, getCamera, boardGroup, idAt, onTap) {
       const { u, v } = localToUv(local.x, local.z);
       const id = idAt(u, v);
       if (id !== null) return id;
+    }
+    // Rückfall: Strahl mit der Kartenebene schneiden. Fängt Grenzfälle ab, in denen
+    // ein Strahl exakt entlang einer Dreieckskante des Geländes läuft und nichts trifft.
+    plane.set(up, -(boardGroup.position.y + TILE_TOP));
+    if (raycaster.ray.intersectPlane(plane, local)) {
+      boardGroup.worldToLocal(local);
+      const { u, v } = localToUv(local.x, local.z);
+      return idAt(u, v);
     }
     return null;
   }

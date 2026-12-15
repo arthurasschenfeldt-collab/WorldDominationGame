@@ -185,7 +185,8 @@ body {
   margin: 0;
 }
 
-.tile-info__list dt { opacity: 0.75; }
+.tile-info__list dt { opacity: 0.75; display: flex; align-items: center; gap: 5px; }
+.tile-info__icon { display: inline-flex; color: #7a5a30; }
 .tile-info__list dd { margin: 0; font-weight: 600; }
 
 #dev-panel {
