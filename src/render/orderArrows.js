@@ -3,12 +3,17 @@
  * gerade ausgeführte Befehl (Ausführphase). Jeder Pfeil trägt eine kleine Zahl.
  *
  * API: createOrderArrows(mapData, terrain) → { group, set(list), update(t) }
- *   list = [{ from, to, troops, color, ghost? }]  ghost = blasser Rest einer Route (ohne Zahl)
+ *   list = [{ from, to, troops, color, civ?, ghost? }]  ghost = blasser Rest einer Route (ohne Zahl)
+ * Mit civ steht der Helm der ziehenden Truppen oben in der Pfeilmitte, die Zahl darüber.
  * Es gibt nur wenige Pfeile → einfache Einzel-Meshes, Neuaufbau nur bei set().
  */
 import * as THREE from 'three';
 import { TILE_TOP, uvToLocal } from './layout3d.js';
 import { SPRITE_LAYER } from './markers.js';
+import { HELMET_BUILDERS, helmetMaterial } from './helmets.js';
+
+const HELMET_SCALE = 0.3;     // wie die Helme auf der Karte
+const helmetGeo = {};          // je Zivilisation einmal gebaut
 
 const LIFT = 0.06;       // Höhe über dem Gelände an den Enden
 const ARC = 0.45;        // Bogenhöhe in der Mitte
@@ -59,6 +64,7 @@ export function createOrderArrows(mapData, terrain) {
       it.head.material.dispose();
       it.label.material.map.dispose();
       it.label.material.dispose();
+      // Helm-Geometrie wird geteilt (helmetGeo) und nicht entsorgt
     }
     group.clear();
     items = [];
@@ -91,8 +97,21 @@ export function createOrderArrows(mapData, terrain) {
       label.visible = !o.ghost;
       label.renderOrder = 5;
       label.layers.set(SPRITE_LAYER);
-      label.position.copy(curve.getPoint(0.5)).add(new THREE.Vector3(0, 0.1, 0));
+      const top = curve.getPoint(0.5);
+      label.position.copy(top).add(new THREE.Vector3(0, 0.1, 0));
       label.scale.set(0.44, 0.22, 1);
+      if (o.civ && !o.ghost) {
+        // Helm der ziehenden Truppen steht oben auf dem Pfeilbogen, die Zahl schwebt darüber
+        helmetGeo[o.civ] ??= HELMET_BUILDERS[o.civ]();
+        const helmet = new THREE.Mesh(helmetGeo[o.civ], helmetMaterial);
+        helmet.scale.setScalar(HELMET_SCALE);
+        helmet.position.copy(top).add(new THREE.Vector3(0, 0.02, 0));
+        helmet.rotation.y = Math.atan2(end.x - start.x, end.z - start.z);
+        helmet.castShadow = true;
+        helmet.raycast = () => {};
+        group.add(helmet);
+        label.position.copy(top).add(new THREE.Vector3(0, 0.42, 0));
+      }
       for (const m of [tube, head]) { m.castShadow = !o.ghost; m.raycast = () => {}; }
       group.add(tube, head, label);
       items.push({ tube, head, label, phase: items.length * 0.7 });

@@ -13,6 +13,7 @@
 import { mulberry32 } from '../game/rng.js';
 import { waterDepth } from './water.js';
 import { mapLabels, labelDistance } from './mapLabels.js';
+import { HALF } from './layout3d.js';
 
 const GRID = 256;             // Auflösung des Höhenrasters
 const MAX_HEIGHT = 0.5;
@@ -133,7 +134,7 @@ export function createTerrain(gen, mapData) {
   /** Steilheit an (u, v) (0 = flach), für Felsfarbe und Deko-Auswahl. */
   function slopeAt(u, v) {
     const e = 2 / GRID;
-    return Math.hypot(heightAt(u + e, v) - heightAt(u - e, v), heightAt(u, v + e) - heightAt(u, v - e)) / (2 * e * 3.5);
+    return Math.hypot(heightAt(u + e, v) - heightAt(u - e, v), heightAt(u, v + e) - heightAt(u, v - e)) / (2 * e * HALF);
   }
 
   const peaks = bumps.filter((b) => b.ridge && b.h > 0.25);

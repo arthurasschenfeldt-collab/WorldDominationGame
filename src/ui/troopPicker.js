@@ -1,51 +1,37 @@
 /*
- * Truppen-Auswahl in 2 Schritten (ersetzt die alte Befehlskarte):
- *   1. Regler (Slider) in der Bildschirmmitte: Anzahl der Truppen festlegen → „Weiter“
- *   2. Drag & Drop: Die Truppen-Marke mit dem Finger auf das Ziel ziehen (auch weiter
- *      entfernte Ziele – dann wird eine Route geplant). Antippen des Ziels geht ebenfalls.
- * Das Kreuz (×) bricht in jedem Schritt ab und kehrt sauber zum Normalzustand zurück.
- *
- * Die Komponente ändert keinen Spielzustand. Sie fragt den Ablauf:
- *   onHover(x, y) → Hinweistext für das Gebiet unter dem Finger (oder '')
- *   onDrop(x, y)  → { ok, reason }   (ok = Befehl gesetzt, Auswahl schließt sich)
- *   onCancel()
+ * Popup nach dem Helm-Ziehen: „Alle X Truppen bewegen?“
+ *   Ja         → Befehl mit allen verfügbaren Truppen
+ *   Anpassen   → Regler (Slider, − / +, Hälfte, Alle) → „Bestätigen“
+ *   ×          → abbrechen, nichts passiert
+ * Die Komponente ändert keinen Spielzustand; sie meldet onConfirm(troops) bzw. onCancel().
  */
 const ICON = {
-  next: '<path d="M5 12h12M13 7l5 5-5 5"/>',
+  ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   minus: '<path d="M6 12h12"/>',
   plus: '<path d="M6 12h12M12 6v12"/>',
+  tune: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
 };
 const svg = (name, size = 22) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
 
 export function createTroopPicker(root, actions) {
-  // --- Schritt 1: Regler in der Mitte ---------------------------------------------
   const panel = document.createElement('section');
   panel.id = 'troop-picker';
   panel.className = 'panel';
   panel.hidden = true;
 
-  const closeBtn = () => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'panel__close';
-    b.setAttribute('aria-label', 'Abbrechen');
-    b.textContent = '×';
-    b.addEventListener('click', () => cancel());
-    return b;
-  };
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'panel__close';
+  close.setAttribute('aria-label', 'Abbrechen');
+  close.textContent = '×';
+  close.addEventListener('click', () => cancel());
+
   const title = document.createElement('div');
   title.className = 'troop-picker__title';
   const sub = document.createElement('div');
   sub.className = 'troop-picker__sub';
-  const value = document.createElement('div');
-  value.className = 'troop-picker__value';
-  const slider = document.createElement('input');
-  slider.type = 'range';
-  slider.className = 'troop-picker__slider';
-  slider.min = '1';
-  slider.step = '1';
-  slider.setAttribute('aria-label', 'Anzahl der Truppen');
-  slider.addEventListener('input', () => setTroops(Number(slider.value)));
+  const question = document.createElement('div');
+  question.className = 'troop-picker__question';
 
   const mk = (cls, html, label, onClick) => {
     const b = document.createElement('button');
@@ -56,44 +42,47 @@ export function createTroopPicker(root, actions) {
     b.addEventListener('click', onClick);
     return b;
   };
+
+  // Stufe 1: Frage „Alle bewegen?“
+  const yes = mk('is-primary', svg('ok') + '<span>Ja</span>', 'Ja, alle bewegen', () => actions.onConfirm(max));
+  const adjust = mk('is-text', svg('tune') + '<span>Anpassen</span>', 'Truppenzahl anpassen', () => showAdjust());
+  const askRow = document.createElement('div');
+  askRow.className = 'troop-picker__row';
+  askRow.append(adjust, yes);
+
+  // Stufe 2: Regler
+  const value = document.createElement('div');
+  value.className = 'troop-picker__value';
+  const slider = document.createElement('input');
+  slider.type = 'range';
+  slider.className = 'troop-picker__slider';
+  slider.min = '1';
+  slider.step = '1';
+  slider.setAttribute('aria-label', 'Anzahl der Truppen');
+  slider.addEventListener('input', () => setTroops(Number(slider.value)));
   const minus = mk('', svg('minus'), 'Eine Truppe weniger', () => setTroops(troops - 1));
   const plus = mk('', svg('plus'), 'Eine Truppe mehr', () => setTroops(troops + 1));
   const half = mk('is-text', 'Hälfte', 'Hälfte der Truppen', () => setTroops(Math.ceil(max / 2)));
   const all = mk('is-text', 'Alle', 'Alle Truppen', () => setTroops(max));
-  const next = mk('is-next', svg('next') + '<span>Weiter: aufs Ziel ziehen</span>', 'Weiter zum Ziehen', () => startDrag());
-
+  const confirm = mk('is-primary is-wide', svg('ok') + '<span>Bestätigen</span>', 'Befehl bestätigen', () => actions.onConfirm(troops));
   const sliderRow = document.createElement('div');
   sliderRow.className = 'troop-picker__row';
   sliderRow.append(minus, slider, plus);
   const quickRow = document.createElement('div');
   quickRow.className = 'troop-picker__row';
   quickRow.append(half, all);
-  panel.append(closeBtn(), title, sub, value, sliderRow, quickRow, next);
+  const adjustBox = document.createElement('div');
+  adjustBox.append(value, sliderRow, quickRow, confirm);
 
-  // --- Schritt 2: Drag & Drop ------------------------------------------------------
-  const overlay = document.createElement('div');
-  overlay.id = 'drag-layer';
-  overlay.hidden = true;
-  const banner = document.createElement('section');
-  banner.id = 'drag-banner';
-  banner.className = 'panel';
-  const bannerText = document.createElement('div');
-  bannerText.className = 'drag-banner__text';
-  const bannerHint = document.createElement('div');
-  bannerHint.className = 'drag-banner__hint';
-  banner.append(closeBtn(), bannerText, bannerHint);
-  const token = document.createElement('div');
-  token.className = 'drag-token';
-  overlay.append(token);
-  root.append(panel, overlay, banner);
-  banner.hidden = true;
+  const error = document.createElement('div');
+  error.className = 'troop-picker__error';
 
-  let stage = 'closed'; // 'closed' | 'slider' | 'drag'
+  panel.append(close, title, sub, question, askRow, adjustBox, error);
+  root.appendChild(panel);
+
+  let stage = 'closed'; // 'closed' | 'ask' | 'adjust'
   let troops = 1;
   let max = 1;
-  let home = { x: 0, y: 0 };
-  let dragging = null; // pointerId
-  let getHome = () => home;
 
   function setTroops(n) {
     troops = Math.max(1, Math.min(max, Math.round(n)));
@@ -101,97 +90,56 @@ export function createTroopPicker(root, actions) {
     value.textContent = String(troops);
     minus.disabled = troops <= 1;
     plus.disabled = troops >= max;
-    token.textContent = String(troops);
-  }
-
-  function placeToken(x, y) {
-    token.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
   }
 
   /**
-   * Regler öffnen.
-   * @param {{ name: string, available: number, homeScreen: () => {x, y} }} o
+   * Popup öffnen.
+   * @param {{ title: string, detail?: string, available: number }} o
    */
   function open(o) {
     max = Math.max(1, o.available);
-    getHome = o.homeScreen;
-    title.textContent = o.name;
-    sub.textContent = `${o.available} Truppe(n) verfügbar – wie viele sollen ziehen?`;
     slider.max = String(max);
     setTroops(max);
-    stage = 'slider';
+    title.textContent = o.title;
+    sub.textContent = o.detail || '';
+    question.textContent = `Alle ${max} Truppe(n) bewegen?`;
+    error.textContent = '';
+    stage = 'ask';
+    question.hidden = false;
+    askRow.hidden = false;
+    adjustBox.hidden = true;
     panel.hidden = false;
-    overlay.hidden = true;
-    banner.hidden = true;
   }
 
-  function startDrag() {
-    if (stage !== 'slider') return;
-    stage = 'drag';
-    panel.hidden = true;
-    overlay.hidden = false;
-    banner.hidden = false;
-    bannerText.textContent = `${troops} Truppe(n) ausgewählt`;
-    bannerHint.textContent = 'Ziehe die Marke auf das Ziel (auch weiter weg = Route) – oder tippe das Ziel an.';
-    home = getHome();
-    placeToken(home.x, home.y);
-    token.classList.remove('is-dragging');
+  function showAdjust() {
+    if (stage !== 'ask') return;
+    stage = 'adjust';
+    question.hidden = true;
+    askRow.hidden = true;
+    adjustBox.hidden = false;
   }
 
-  function close() {
+  function closePanel() {
     stage = 'closed';
-    dragging = null;
     panel.hidden = true;
-    overlay.hidden = true;
-    banner.hidden = true;
   }
 
   function cancel() {
-    close();
+    closePanel();
     actions.onCancel();
   }
 
-  // Ziehen: Marke folgt dem Finger, Loslassen setzt den Befehl
-  overlay.addEventListener('pointerdown', (e) => {
-    if (stage !== 'drag' || dragging !== null) return;
-    dragging = e.pointerId;
-    overlay.setPointerCapture?.(e.pointerId);
-    token.classList.add('is-dragging');
-    placeToken(e.clientX, e.clientY);
-    bannerHint.textContent = actions.onHover(e.clientX, e.clientY) || 'Ziehe auf ein Gebiet …';
-  });
-  overlay.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== dragging) return;
-    placeToken(e.clientX, e.clientY);
-    bannerHint.textContent = actions.onHover(e.clientX, e.clientY) || 'Ziehe auf ein Gebiet …';
-  });
-  const release = (e, cancelled) => {
-    if (e.pointerId !== dragging) return;
-    dragging = null;
-    token.classList.remove('is-dragging');
-    const res = cancelled ? { ok: false, reason: '' } : actions.onDrop(e.clientX, e.clientY, troops);
-    if (res.ok) { close(); return; }
-    placeToken(home.x, home.y);
-    bannerHint.textContent = res.reason || 'Ziehe die Marke auf das Ziel.';
-  };
-  overlay.addEventListener('pointerup', (e) => release(e, false));
-  overlay.addEventListener('pointercancel', (e) => release(e, true));
-
   return {
     open,
-    close,
+    close: closePanel,
     cancel,
-    startDrag,
+    showAdjust,
     setTroops,
+    showError(text) { error.textContent = text; },
+    /** Testhilfe: „Ja“ bzw. „Bestätigen“ drücken. */
+    confirm() { actions.onConfirm(stage === 'adjust' ? troops : max); },
     get stage() { return stage; },
     get troops() { return troops; },
     get max() { return max; },
-    /** Für Tests: Ablegen an einer Bildschirmstelle simulieren. */
-    dropAt(x, y) {
-      if (stage !== 'drag') return { ok: false };
-      const res = actions.onDrop(x, y, troops);
-      if (res.ok) close();
-      return res;
-    },
   };
 }

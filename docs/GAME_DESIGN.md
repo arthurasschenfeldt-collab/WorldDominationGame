@@ -199,11 +199,14 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 | A46 | **KI-Befehle sofort** | Die KIs planen zu Rundenbeginn auf einmal und gelten als „fertig“. Ihre Klickzeiten sind simuliert, die Reihenfolge entscheidet allein `orderSeq` nach Zeitpunkt. Sobald der Mensch „Fertig“ drückt (oder 30 s ablaufen), beginnt die Ausführung. | – |
 | A47 | **Ausführung im Nebel** | Animiert werden nur Ereignisse, deren Start oder Ziel der Spieler sehen darf. Alles andere wird sofort angewendet, ohne etwas zu verraten. Zeitraffer-Knopf: alle Animationen × 0,3. | – |
 | A48 | **Niederlage & Zuschauen** | Fällt die eigene Hauptstadt, erscheint „Niederlage“ mit „Weiter zuschauen“ (alle Truppen sichtbar, Runden laufen mit kurzer Pause automatisch) und „Neues Spiel“. Gewinnt eine Zivilisation, erscheint „Sieg!“ bzw. „Niederlage“ mit „Neues Spiel“. | – |
-| A49 | **Truppen-Regler & Drag & Drop** | *(ersetzt die Befehlskarte)* Antippen eines eigenen Gebiets öffnet in der Bildschirmmitte einen Regler (Slider, − / +, Hälfte, Alle; Start = alle verfügbaren). „Weiter“ wechselt ins Ziehen: Die Truppen-Marke wird mit dem Finger auf das Ziel gezogen (Antippen des Ziels geht auch). Beim Ziehen zeigt ein Hinweis Ziel, Felderzahl und Verteidigung des 1. Schritts. Das × bricht in jedem Schritt ab. Während des Ziehens bewegt sich die Karte nicht. | – |
+| A49 | **Helm ziehen & „Alle bewegen?“** | *(überarbeitet)* Befehle gibt man, indem man den **eigenen Helm** (Finger höchstens `view.touch.helmetGrabPx` = 46 px daneben) auf das Ziel zieht. Finger woanders = Karte schieben. Beim Loslassen erscheint „Alle X Truppen bewegen?“ mit **Ja** (alle verfügbaren) oder **Anpassen** (Regler 1 … verfügbar, „Bestätigen“). × bricht ab. Antippen zeigt nur die Info-Karte. Geplante Befehle: Pfeil mit dem **Helm in der Pfeilmitte** und der Zahl darüber; am Startgebiet zeigt die Plakette nur noch die verbleibenden Truppen (reine Anzeige). | – |
 | A50 | **Routen (Mehr-Felder-Ziele)** | Ein entferntes Ziel ergibt eine Route (günstigster Weg: eigenes Feld kostet `routeCostOwn` 1, fremdes `routeCostForeign` 3). Truppen marschieren **je Runde genau 1 Feld**. Der Rest wird im Zustand gemerkt (`state.routes`) und zu Beginn der nächsten Planung automatisch wieder als Befehl gesetzt (mit den dann noch verfügbaren Truppen). „Zurücksetzen“ bricht laufende Routen ab. Der Rest des Weges erscheint als blasser Pfeil. | – |
 | A51 | **Kampf-Stopp** | Gibt es unterwegs einen Kampf, endet die Route dort **immer** – auch nach einem Sieg. Ein kampflos besetztes leeres Feld unterbricht die Route nicht. | – |
-| A52 | **Kompakte Ansicht** | Rauszoomen begrenzt (`maxCameraDistance` 13, Hochformat 20, höchstens „Brett passt gerade“). Start näher an der Karte (`startZoom` 0,78), brauner Außenbereich kleiner (`surroundings.size` 22, Dunst näher). Die Karte selbst wird dadurch größer dargestellt, alle Proportionen bleiben gleich. | – |
+| A52 | **Kompakte Ansicht** | Rauszoomen begrenzt (`maxCameraDistance` 19,5, Hochformat 30 – Brett seit A56 1,5× größer, höchstens „Brett passt gerade“). Start näher an der Karte (`startZoom` 0,78), brauner Außenbereich kleiner (seit A55 Papierbogen `surroundings.size` 17 auf Wolken). Die Karte selbst wird dadurch größer dargestellt, alle Proportionen bleiben gleich. | – |
 | A53 | **Gebietsgrößen** | Die Gewichte der Saatpunkte werden mit `mapSizeVariation` (1,8) verstärkt: Große Gebiete werden größer, kleine kleiner (Verhältnis größtes : kleinstes ca. 5 statt 4). Reihenfolge, Spiegelsymmetrie und die Produktionsregel (groß = Fläche ≥ 1,2 × Median) bleiben unverändert. | – |
+| A54 | **Pause** | Knopf „Pause“ in der Rundenleiste (Planung und Ausführung). Die Spielzeit steht: Uhr, Animationen und Ausführung halten an, Befehle, „Fertig“ und „Zurücksetzen“ sind gesperrt. Ansehen, Zoomen und Schieben der Karte bleiben möglich. „Weiter“ setzt genau dort fort. | – |
+| A55 | **Wolkenmeer & Papierkarte** | Die Karte liegt auf einem kleinen, gealterten Papierbogen (warmes Gold → Orangebraun, Flecken, Tuscheskizzen, Windrosen, Schiffe, Anker, Maßstab; kein Wabenmuster) mit gerissenem, angebranntem Rand. Darunter liegt ein endloses, sanft ziehendes Wolkenmeer in zwei Schichten, das am Horizont in den Himmel übergeht. Werte in `view.surroundings`. | – |
+| A56 | **Größere Karte** | Das Spielbrett ist 1,5× so groß (`BOARD_SIZE` 10,5), Helme, Forts und Gebäude behalten ihre Größe → Gebiete wirken deutlich größer als die Figuren. Kamera-Werte und Deko-Dichte (`view.decorDensity` 2) sind angepasst. | – |
 | A23 | **Kartenform** | Feste Karte (gleicher `mapSeed`), spiegelsymmetrisch für Fairness. Größere Base-Gebiete in den Ecken, neutrale Mitte mit großem Zentrum („Rabenkamm“). | Soll es später mehrere Karten zur Auswahl geben? |
 
 ---
@@ -229,6 +232,14 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
   - Jedes Monument trägt eine wehende Flagge in der Erkennungsfarbe.
 - **Fort:** grauer, fein gemauerter Wehrturm auf einer achteckigen Bastion mit Zinnen, Gesimsbändern und Schießscharten. Oben steht ein **Schütze** in Besitzfarbe, darüber `15` oder `15+X` (im Nebel „?“). Auf einem Fort gibt es **keinen Helm**.
 - **Um den Anker bleibt Platz frei** von Deko, damit Fort, Helm und Monument immer gut sichtbar sind.
+
+### Helm ziehen, Pause, Wolkenmeer & größere Karte (2. Upgrade nach M4)
+
+- Befehle durch Ziehen des eigenen Helms, danach „Alle bewegen? Ja / Anpassen“ (A49).
+- Helm steht in der Mitte des Befehlspfeils, am Start nur noch der Rest.
+- Pause-Knopf: Uhr und Animationen stehen, keine Befehle (A54).
+- Papierkarte mit gerissenem Rand auf einem endlosen Wolkenmeer (A55).
+- Spielbrett 1,5× größer im Verhältnis zu den Figuren (A56).
 
 ### Steuerung, Regler-Drag-&-Drop, Routen & Karte (Upgrade nach M4)
 

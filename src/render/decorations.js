@@ -10,6 +10,7 @@
  *   - Start-Bases: Häusergruppen und Natur im Stil der Zivilisation.
  *   - Hauptstädte: eigene Miniatur-Städte (cities.js).
  */
+import { CONFIG } from '../game/config.js';
 import { mulberry32 } from '../game/rng.js';
 import { PropLayer } from './props.js';
 import { biomeOf } from './biomes.js';
@@ -157,7 +158,8 @@ export function createDecorations(gen, mapData, terrain) {
 
     const { civ, blend } = biomeOf(t);
     // Größere Gebiete bekommen mehr Details
-    const n = Math.max(2, Math.min(7, Math.round(t.area * (t.homeOf ? 190 : 200))));
+    const D = CONFIG.view.decorDensity; // größeres Brett → mehr Deko je Gebiet
+    const n = Math.max(2, Math.min(Math.round(7 * D), Math.round(t.area * (t.homeOf ? 190 : 200) * D)));
     for (let k = 0; k < n; k++) {
       const spot = pickSpot();
       if (!spot) break;
@@ -197,7 +199,7 @@ export function createDecorations(gen, mapData, terrain) {
   const frng = mulberry32(1618);
   for (const t of mapData.territories) {
     if (t.capitalOf) continue;
-    const extra = Math.round(t.area * 70);
+    const extra = Math.round(t.area * 70 * CONFIG.view.decorDensity);
     for (let k = 0; k < extra && cells[t.id].length; k++) {
       const c = cells[t.id][Math.floor(frng() * cells[t.id].length)];
       cluster(['bush', 'bush', 'roundTree', 'rock'], c.u, c.v, frng, 0.018, 2 + Math.floor(frng() * 2));

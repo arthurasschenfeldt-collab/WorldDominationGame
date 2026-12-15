@@ -19,6 +19,7 @@ import { createTileInfo } from './ui/tileInfo.js';
 import { createDevPanel } from './ui/devPanel.js';
 import { createRoundBar } from './ui/roundBar.js';
 import { createTroopPicker } from './ui/troopPicker.js';
+import { createHelmetDrag } from './ui/helmetDrag.js';
 import { TILE_TOP, uvToLocal } from './render/layout3d.js';
 import { createEndScreen } from './ui/endScreen.js';
 import { createMatchFlow } from './ui/matchFlow.js';
@@ -60,6 +61,8 @@ function start() {
   const rig = createCameraRig(canvas, board.size);
 
   let viewer = CONFIG.humanPlayer;
+  let planned = [];     // geplante eigene Befehle: am Start nur noch die Rest-Truppen zeigen
+  let paused = false;   // Pause: Spielzeit (Uhr, Animationen) steht, Kamera bleibt bedienbar
   let selectedId = null;
   let paintedOwners = '';
 
@@ -68,10 +71,10 @@ function start() {
     onReady: () => flow.ready(),
     onReset: () => flow.resetOrders(),
     onFast: () => flow.toggleFast(),
+    onPause: () => flow.togglePause(),
   });
-  const picker = createTroopPicker(hud, {
-    onHover: (x, y) => flow.hoverAt(x, y),
-    onDrop: (x, y, troops) => flow.dropAt(x, y, troops),
+  const picker = createTroopPicker(hud, {        // Popup „Alle bewegen? Ja / Anpassen“
+    onConfirm: (troops) => flow.confirmOrder(troops),
     onCancel: () => flow.cancelPick(),
   });
   const endScreen = createEndScreen(hud, {
@@ -100,6 +103,7 @@ function start() {
     onNewGame: () => flow.newGame(),
   });
 
+  let helmetDrag = null; // wird unten am Canvas angelegt
   const flow = createMatchFlow({
     config: CONFIG,
     colors: CIV_COLORS,
@@ -122,6 +126,8 @@ function start() {
     screenOf,
     endScreen,
     onRefresh: () => refreshUi(),
+    setPlanned(orders) { planned = orders; syncMarkers(); },
+    onPause(on) { paused = on; },
   });
 
   /** Neuen Zustand übernehmen und alles Sichtbare aktualisieren. */
@@ -134,9 +140,23 @@ function start() {
       decorations.recolor(owners, CIV_COLORS); // Häuser & Mauern in Besitzfarbe
       paintedOwners = key;
     }
-    markers.sync(state, visibleTroopIds(state, viewer));
+    syncMarkers();
     capitalWalls.sync(state);
     refreshUi();
+  }
+
+  /** Helme/Plaketten: geplante Abzüge des Menschen schon abziehen (nur Anzeige, Zustand bleibt). */
+  function syncMarkers() {
+    let shown = state;
+    if (planned.length) {
+      shown = { ...state, territories: state.territories.map((t) => ({ ...t })) };
+      for (const o of planned) {
+        const t = shown.territories[o.from];
+        t.troops = Math.max(0, t.troops - o.troops);
+        t.resting = Math.min(t.resting, t.troops);
+      }
+    }
+    markers.sync(shown, visibleTroopIds(state, viewer));
   }
 
   function select(id) {
@@ -158,10 +178,18 @@ function start() {
     });
     const me = getCiv(CONFIG.humanPlayer).shortName;
     status.textContent = `Runde ${state.round} · Du: ${me}${viewer !== CONFIG.humanPlayer ? ` · Ansicht: ${viewerName}` : ''}`;
-    if (picker.stage !== 'closed') tileInfo.show(null, null, false); // Truppen-Regler hat Vorrang
+    // Beim Helm-Ziehen und im Popup keine Info-Karte (sonst verdeckt sie Hinweis/Popup)
+    if (picker.stage !== 'closed' || helmetDrag?.active) tileInfo.show(null, null, false);
   }
 
   // Antippen → Ablauf (Fort setzen, Start/Ziel eines Befehls, sonst Info)
+  // Helm ziehen = Befehl (Capture-Phase: muss VOR Kamera/Antippen greifen, darum zuerst prüfen)
+  helmetDrag = createHelmetDrag(canvas, hud, {
+    canStart: (x, y) => flow.dragStartAt(x, y),
+    onMove: (x, y) => flow.hoverAt(x, y),
+    onDrop: (x, y) => flow.dropAt(x, y),
+    onCancel: (reason) => flow.cancelPick(reason),
+  });
   const tapper = createTapPicker(canvas, () => rig.camera, board.group, painter.idAt, (id) => flow.tap(id));
 
   /** Bildschirmposition (px) des Ankers eines Gebiets – Startpunkt der Truppen-Marke. */
@@ -212,12 +240,14 @@ function start() {
   // --- Render-Schleife ------------------------------------------------------
   const startTime = performance.now();
   let lastT = 0;
+  let gameT = 0; // Spielzeit: steht während der Pause (Uhr, Animationen), die Kamera nutzt die echte Zeit
   renderer.setAnimationLoop(() => {
     const t = (performance.now() - startTime) / 1000;
     const dt = Math.min(0.1, t - lastT);
     lastT = t;
-    updateScene(t);
-    flow.tick(t);
+    if (!paused) gameT += dt;
+    updateScene(gameT);
+    flow.tick(gameT);
     rig.update(dt);
     renderer.render(scene, rig.camera);
   });

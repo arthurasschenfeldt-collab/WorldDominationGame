@@ -6,7 +6,7 @@
  *   u → x-Achse,  v → z-Achse,  Kartenoberfläche bei y = TILE_TOP.
  */
 
-export const BOARD_SIZE = 7;    // Kantenlänge der Karte in 3D-Einheiten
+export const BOARD_SIZE = 10.5; // Kantenlänge der Karte in 3D-Einheiten (1,5× – Gebiete wirken größer als die Figuren)
 export const TILE_TOP = 0.1;    // Höhe der Kartenoberfläche
 export const HALF = BOARD_SIZE / 2;
 

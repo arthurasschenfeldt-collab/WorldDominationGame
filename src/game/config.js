@@ -103,13 +103,13 @@ export const CONFIG = Object.freeze({
       // Blick schräg über das Brett auf die Gegner. Kein Drehen während der Partie.
       civAzimuthDeg: Object.freeze({ rome: -135, egypt: 135, greece: -45, babylon: 45 }),
       minCameraDistance: 3.2,   // nächster Zoom (nicht in Figuren/Boden hinein)
-      maxCameraDistance: 13,    // harte Obergrenze beim Rauszoomen (3D-Einheiten) – nicht zu weit weg
-      maxCameraDistancePortrait: 20, // dasselbe im Hochformat (Handy): Karte steht quer, braucht etwas mehr Abstand
+      maxCameraDistance: 19.5,  // harte Obergrenze beim Rauszoomen (3D-Einheiten) – nicht zu weit weg
+      maxCameraDistancePortrait: 30, // dasselbe im Hochformat (Handy): Karte steht quer, braucht etwas mehr Abstand
       maxZoomOut: 1.0,       // zusätzlich: höchstens Faktor × „ganzes Brett passt“ (je Bildschirmform)
       startZoom: 0.78,       // Start-Abstand = Faktor × „ganzes Brett passt“ (Karte füllt den Bildschirm)
-      startShiftToOwn: 0.7,   // Startblick um so viele Einheiten zur eigenen Seite verschoben (eigene Hauptstadt gut sichtbar)
+      startShiftToOwn: 1.05,   // Startblick um so viele Einheiten zur eigenen Seite verschoben (eigene Hauptstadt gut sichtbar)
       targetY: 0.55,         // Blickpunkt über der Karte → Brett liegt tiefer im Bild
-      boundingRadius: 5.2,   // Radius einer Kugel um die Karte
+      boundingRadius: 7.8,   // Radius einer Kugel um die Karte (Brett 10,5)
       panMargin: 0.3,        // Blickpunkt darf so weit (3D-Einheiten) über den Kartenrand hinaus
       panInertia: 0.9,       // Nachgleiten nach dem Loslassen je Bild (0 = sofort stopp)
       zoomSmoothing: 0.72,   // Glättung des Zooms je Bild (0 = sofort, näher an 1 = weicher)
@@ -117,10 +117,12 @@ export const CONFIG = Object.freeze({
     }),
     // Touch: Unterscheidung kurzer Tap ↔ Ziehen
     touch: Object.freeze({
+      helmetGrabPx: 46,      // so nah (Pixel) muss der Finger am eigenen Helm sein, um ihn zu ziehen
       tapMovePx: 12,         // bis zu so vielen Pixeln Bewegung gilt eine Berührung noch als Tap
       tapMaxMs: 550,         // längere Berührungen sind kein Tap
     }),
     // Hauptstadt-Mauer (Darstellung): 20 Soldaten auf einem Mauerring um die Stadt
+    decorDensity: 2,         // Deko-Dichte je Gebiet (Brett 1,5× größer → mehr Bäume/Weiler, damit nichts leer wirkt)
     // Ausführphase (Meilenstein 4): Dauer der Animationen in Sekunden
     anim: Object.freeze({
       march: 0.75,           // Helm marschiert zum Ziel
@@ -160,36 +162,44 @@ export const CONFIG = Object.freeze({
     }),
     // Umgebung rund um die Karte: „unerkundetes Land“ im Stil historischer Seekarten (Sepia/Dunkelbraun)
     surroundings: Object.freeze({
-      size: 22,              // Seitenlänge der bemalten Umgebungsfläche (3D-Einheiten) – kompakter Außenbereich
-      paper: 0x9a7a52,       // warmes, historisches Dunkelbraun (Grundton der Umgebung)
-      ink: 0x2b1a0e,         // dunkle Sepia-Tinte für Skizzen und Kartenschmuck
+      size: 17,              // Seitenlänge des Papierbogens (3D-Einheiten; Brett = 10,5) – schmaler Rand
+      tear: 0.55,            // wie tief der Rand eingerissen ist (3D-Einheiten)
+      paper: 0xe2b26a,       // warmes Gold (Mitte des Bogens), Stil gealterter Seekarten
+      paperEdge: 0xb87a36,   // Orangebraun zum Rand hin
+      burn: 0x4a2410,        // angebrannter Rand
+      ink: 0x3a2210,         // dunkle Tinte für Skizzen und Kartenschmuck
       gold: 0xd0a254,        // Gold-Akzente (Windrosen-Spitzen)
-      sail: 0xe6d6b0,        // helle Segel / Kartusche (Pergamentton)
-      haze: 0x8c6f4c,        // Dunst in der Ferne (passt zum Dunkelbraun)
-      fogNear: 14,           // ab hier verblasst die Umgebung im Dunst …
-      fogFar: 34,            // … bis sie hier ganz im Dunst verschwindet
-      cloudDrift: 0.004,     // Zuggeschwindigkeit der Nebelschwaden über dem unerkundeten Land
-      mistOpacity: 0.3,      // Deckkraft der Nebelschwaden (dezent)
-      sketchCount: 380,      // Anzahl kleiner Landschafts-Skizzen (ruhig halten!)
-      edgeShadow: 0.18,      // weicher Schatten direkt außerhalb des Kartenrands (3D-Einheiten)
-      // Kartenschmuck (Positionen in 3D-Einheiten, Karte reicht von −3.5 bis +3.5)
+      sail: 0xf0dcb0,        // helle Segel
+      cloudBase: 0xd3deea,   // Grundton des Wolkenmeers (auch Dunstfarbe)
+      cloudLight: 0xffffff,  // helle Wolkenkuppen
+      cloudShade: 0x93a6bb,  // kühle Wolkenschatten
+      cloudDepth: -2.2,      // Höhe des Wolkenmeers unter der Karte
+      cloudSpan: 400,        // Größe der Wolkenfläche („endlos“ bis zum Horizont)
+      cloudTile: 16,         // Größe einer Wolken-Kachel (3D-Einheiten)
+      cloudDrift: 0.0025,    // Zuggeschwindigkeit der Wolken
+      fogNear: 22,           // ab hier verblasst das Wolkenmeer im Dunst …
+      fogFar: 70,            // … bis es am Horizont mit dem Himmel verschmilzt
+      sketchCount: 150,      // Anzahl kleiner Tuscheskizzen (ruhig halten!)
+      edgeShadow: 0.2,       // weicher Schatten direkt außerhalb des Kartenrands (3D-Einheiten)
+      // Kartenschmuck auf dem Papierrand (Positionen in 3D-Einheiten; Brett reicht von −5,25 bis +5,25,
+      // Papier bis ca. ±8 – alles muss dazwischen liegen)
       ornaments: Object.freeze([
-        { type: 'rose', x: -5.8, z: 4.4, r: 1.05, rhumb: true },
-        { type: 'rose', x: 6.7, z: -5.8, r: 0.8 },
-        { type: 'ship', x: 5.7, z: 1.3, s: 0.55, flip: true },
-        { type: 'ship', x: -6.1, z: -2.3, s: 0.5 },
-        { type: 'ship', x: 1.6, z: 5.0, s: 0.4, flip: true },
-        { type: 'ship', x: -3.3, z: -6.7, s: 0.42 },
-        { type: 'anchor', x: 6.3, z: -2.5, s: 0.32 },
-        { type: 'anchor', x: -6.7, z: 1.7, s: 0.3 },
-        { type: 'anchor', x: 4.4, z: -7.1, s: 0.28 },
-        { type: 'scale', x: 5.7, z: 4.1, w: 2.0 },
+        { type: 'rose', x: -6.75, z: 6.75, r: 0.85, rhumb: true },
+        { type: 'rose', x: 6.8, z: -6.8, r: 0.7 },
+        { type: 'ship', x: 6.85, z: 1.4, s: 0.42, flip: true },
+        { type: 'ship', x: -6.85, z: -2.4, s: 0.4 },
+        { type: 'ship', x: 1.8, z: 6.85, s: 0.36, flip: true },
+        { type: 'ship', x: -3.4, z: -6.85, s: 0.38 },
+        { type: 'anchor', x: 6.85, z: -3.6, s: 0.26 },
+        { type: 'anchor', x: -6.85, z: 2.4, s: 0.25 },
+        { type: 'anchor', x: 3.8, z: -6.85, s: 0.24 },
+        { type: 'scale', x: 5.0, z: 6.9, w: 1.6 },
       ]),
     }),
     sky: Object.freeze({
-      top: '#7fbfee',        // klares Himmelblau
-      middle: '#b9dcf5',
-      horizon: '#eef4f4',    // heller Horizont hinter den Wolken
+      top: '#86bfe8',        // klares Himmelblau
+      middle: '#c4dcef',
+      horizon: '#d3deea',    // = Wolkenfarbe: Horizont und Wolkenmeer gehen nahtlos ineinander über
     }),
   }),
 });

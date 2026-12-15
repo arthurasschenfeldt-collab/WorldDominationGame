@@ -64,7 +64,7 @@ src/game/                REINE Logik/Daten (kein Three.js, kein DOM, kein Math.r
   devTools.js            nur Test-Hilfen (setResting, adjustTroops, randomOrders)
 
 src/render/              Three.js-Darstellung
-  layout3d.js            BOARD_SIZE 7, TILE_TOP, uvToLocal()/localToUv()
+  layout3d.js            BOARD_SIZE 10.5 (1,5× – Gebiete groß im Vergleich zu den Figuren), TILE_TOP, uvToLocal()/localToUv()
   palette.js             CIV_COLORS (= config.view.colors), Bodenfarben, Materialfarben
   biomes.js              Landschaft je Gebiet (Base = Zivilisation, neutral → nächste Ecke)
   terrain.js             Höhenprofil (Hügel/Berge, flach um Anker/Hauptstadt/Wasser/Rand): heightAt, slopeAt, peaks
@@ -78,9 +78,10 @@ src/render/              Three.js-Darstellung
   geometryUtils.js       part()/mergeParts(): Grundformen → 1 Geometrie mit Vertex-Farben; bevelBox, lathe
   board.js               die Karte: Gelände-Mesh (200² Segmente, Textur, Auswahl über emissiveMap), endet bündig
                          (kein Rahmen, kein Schweben)
-  surroundings.js        „unerkundetes Land“ rund um die Karte (Dunkelbraun/Sepia): Waben, Skizzen, Kartenschmuck aus
-                         config.view.surroundings.ornaments (Windrosen + Kurslinien, Galeonen, Anker, Maßstab,
-                         Kartusche), Tuschelinie + formtreuer Schatten am Kartenrand, Nebelschwaden, Ferndunst
+  surroundings.js        Papierbogen (warmes Goldbraun, gerissener/angebrannter Rand, durchsichtig außerhalb) mit
+                         Tuscheskizzen und Kartenschmuck aus config.view.surroundings.ornaments (Windrosen + Kurslinien,
+                         Galeonen, Anker, Maßstab), Tuschelinie + Schatten am Kartenrand; darunter endloses
+                         Wolkenmeer (2 ziehende Schichten) + Dunst in Wolkenfarbe
   decorations.js         Deko je Gebiet auf Geländehöhe (Baumgruppen, Weiler, Gehöfte, Felsen, Bergwald), Boote;
                          gibt { group, recolor(owners, colors) } zurück
   cities.js              Hauptstädte: 3 Häuserringe (abgestufte Höhen) innerhalb der Mauer, Hauptstraßen, Hafen
@@ -94,7 +95,8 @@ src/render/              Three.js-Darstellung
   markers.js             sync(state, visibleIds): Helme (nur >0 und sichtbar), Plaketten in Besitzfarbe mit Goldrand
                          (Aufpoppen), Forts + Wächter mit geteilter Plakette „10 | +X“, Mond-Medaillon für Ruhe;
                          im Nebel KEINE Anzeige (kein „?“)
-  orderArrows.js         geschwungene Befehlspfeile mit Zahl: set([{from,to,troops,color}])
+  orderArrows.js         geschwungene Befehlspfeile: set([{from,to,troops,color,civ?,ghost?}]); mit civ steht der Helm
+                         in der Pfeilmitte, die Zahl darüber; ghost = blasser Routen-Rest
   battleFx.js            Animationen: march, battle (Kopfnüsse + „−4 / −2“), flash (Eroberung), toast, clear
   scene.js               Renderer, Licht, Umgebungsspiegelung (RoomEnvironment), baut alles zusammen
   cameraLimits.js        zoomLimits/clampZoom als reine Rechnung (ohne Three.js, getestet)
@@ -110,14 +112,15 @@ src/ui/                  DOM-Oberfläche
   tileInfo.js            Info-Karte zum gewählten Gebiet (nebel-bewusst), Linien-Icons je Zeile
   matchFlow.js           Ablauf der Partie: Forts setzen → Planung (Timer, Befehle) → Ausführung (Ereignisse
                          animiert) → Ende/Zuschauen; tap(id), tick(t), newGame(), watch()
-  roundBar.js            Rundenleiste oben: Phase, Hinweis, Uhr m:ss (formatClock), „Fertig“, „Zurücksetzen“, „Zeitraffer“
-  troopPicker.js         Truppen-Regler in der Mitte (Slider, − / +, Hälfte, Alle) → Drag & Drop aufs Ziel, × bricht ab
+  roundBar.js            Rundenleiste oben: Phase, Hinweis, Uhr m:ss (formatClock), „Fertig“, „Zurücksetzen“, „Zeitraffer“, „Pause“
+  helmetDrag.js          Helm ziehen (Capture-Phase am Canvas, stoppt Kamera/Antippen für diesen Finger), Marke + Hinweis
+  troopPicker.js         Popup „Alle X bewegen?“ (Ja / Anpassen → Regler, Bestätigen), × bricht ab
   endScreen.js           Sieg/Niederlage mit „Weiter zuschauen“ / „Neues Spiel“
   devPanel.js            🧪 Vorschau-Panel (Ansicht wechseln, Planung sofort beenden, Schlaf, Truppen, Neues Spiel)
 
 tests/                   harness.js (Mini-Test-Runner), helpers.js, map.test.js, rules.test.js, ai.test.js,
                          routes.test.js, ui.test.js (Timer, Zoom, Regler), architecture.test.js
-docs/GAME_DESIGN.md      Spielregeln, Annahmen (A1–A53), Darstellung, Roadmap
+docs/GAME_DESIGN.md      Spielregeln, Annahmen (A1–A56), Darstellung, Roadmap
 vendor/                  später: Three.js lokal für die Offline-PWA
 ```
 
@@ -146,8 +149,12 @@ vendor/                  später: Three.js lokal für die Offline-PWA
 - **Partie-Ablauf:** Nur `matchFlow.js` entscheidet über Phasen. Er ruft Regeln (`planOrder`, `resolveRound`,
   `planAllAiOrders`) und zeigt Ereignisse über `applyEvent` + `fx`/`arrows`. Am Ende jeder Ausführung wird immer
   der echte Endzustand aus `resolveRound` übernommen.
-- **Befehle des Menschen:** Antippen → `troopPicker` (Regler) → Ziehen → `flow.dropAt` → `routeDraft` + `planOrder`
-  (1. Schritt + `route`). Laufende Routen (`state.routes`) setzt `startRound` über `routeOrders` automatisch.
+- **Befehle des Menschen:** Helm ziehen (`helmetDrag` → `flow.dragStartAt/hoverAt/dropAt`) → Popup (`troopPicker`)
+  → `flow.confirmOrder` → `routeDraft` + `planOrder` (1. Schritt + `route`). Laufende Routen (`state.routes`) setzt
+  `startRound` über `routeOrders` automatisch. Geplante Abzüge zeigt main.js nur in der Anzeige (`setPlanned`).
+- **Pause:** main.js führt eine Spielzeit `gameT`, die während der Pause steht (Uhr, Animationen, Ausführung);
+  die Kamera nutzt die echte Zeit. `matchFlow` sperrt in der Pause alle Befehle.
+- **Größen:** Brett 10,5 Einheiten; Figuren haben feste Größen. Kamera-/Umgebungswerte beziehen sich darauf.
 - `window.__game` (getState/select/getSelected/getViewer/idAt/getAzimuth/getCamera/getPolar/getDistance/getLimits/setState/wallAttack/flow/tap/fx/picker/screenOf) ist nur für Browser-Tests gedacht.
 - **Gesten testen:** Playwright + CDP `Input.dispatchTouchEvent` mit mehreren Touch-Punkten. Die Kameraposition je Schritt über `__game.getCamera()` aufzeichnen und auf Sprünge prüfen.
 
@@ -237,6 +244,9 @@ vendor/                  später: Three.js lokal für die Offline-PWA
 - **Steuerungs-Upgrade nach M4 abgeschlossen:** Timer 1:30 (Uhr m:ss), „Terra incognita“ entfernt, Truppen-Regler
   in der Mitte + Drag & Drop + ×, Routen über mehrere Felder (1 Feld je Runde, Kampf-Stopp), Forts 10, Zoom-Grenze
   (13 / Hochformat 20), kompakter Außenbereich, stärker variierende Gebietsgrößen. `tests.html` mit 81 Tests.
+
+- **2. Upgrade nach M4 abgeschlossen:** Helm ziehen + „Alle bewegen? Ja / Anpassen“, Helm in der Pfeilmitte, Rest am
+  Start, Pause-Knopf, Papierkarte mit Rissrand auf endlosem Wolkenmeer, Brett 1,5× größer. `tests.html` mit 82 Tests.
 
 ## Nächste Session: Meilenstein 5 – Zufallsereignisse
 Siehe `docs/GAME_DESIGN.md` Kapitel 10 (`src/game/events.js`, höchstens 1 Ereignis pro Runde nach der Ausführung).

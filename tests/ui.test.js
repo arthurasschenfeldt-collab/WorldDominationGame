@@ -21,56 +21,53 @@ test('Zoom-Grenzen: Rauszoomen hart begrenzt', () => {
   const C = CONFIG.view.camera;
   const lim = zoomLimits(40, C); // sehr schmaler Bildschirm: „passt“ wäre weit weg
   assertEqual(lim.max, C.maxCameraDistance, 'maxCameraDistance greift');
-  assert(C.maxCameraDistance <= 13, 'nicht zu weit weg');
+  assert(C.maxCameraDistance <= 20, 'nicht zu weit weg');
   assertEqual(clampZoom(99, lim), lim.max);
   assertEqual(clampZoom(0.1, lim), C.minCameraDistance);
   const wide = zoomLimits(8, C);
   assertEqual(wide.max, 8 * C.maxZoomOut, 'breiter Bildschirm: Brett passt gerade');
   const portrait = zoomLimits(40, C, 0.6);
   assertEqual(portrait.max, C.maxCameraDistancePortrait, 'Hochformat: eigene harte Grenze');
-  assert(C.maxCameraDistancePortrait <= 20);
+  assert(C.maxCameraDistancePortrait <= 30);
 });
 
-test('Truppen-Regler: öffnet mit allen Truppen, Regler begrenzt, × bricht ab', () => {
+test('Popup „Alle bewegen?“: Ja schickt alle verfügbaren Truppen', () => {
   const root = document.createElement('div');
-  let cancelled = 0;
-  const p = createTroopPicker(root, { onHover: () => '', onDrop: () => ({ ok: true }), onCancel: () => { cancelled++; } });
-  p.open({ name: 'Latium', available: 7, homeScreen: () => ({ x: 10, y: 10 }) });
-  assertEqual(p.stage, 'slider');
-  assertEqual(p.troops, 7);
-  p.setTroops(99);
-  assertEqual(p.troops, 7, 'nie mehr als verfügbar');
-  p.setTroops(0);
-  assertEqual(p.troops, 1, 'mindestens 1');
-  p.cancel();
-  assertEqual(p.stage, 'closed');
-  assertEqual(cancelled, 1);
-  assert(root.querySelector('#troop-picker').hidden, 'Regler ausgeblendet');
+  const sent = [];
+  const p = createTroopPicker(root, { onConfirm: (n) => sent.push(n), onCancel: () => {} });
+  p.open({ title: 'Latium → Etrurien', available: 7 });
+  assertEqual(p.stage, 'ask');
+  assert(root.textContent.includes('Alle 7 Truppe(n) bewegen?'));
+  p.confirm();
+  assertEqual(sent, [7]);
 }, { browserOnly: true });
 
-test('Truppen-Regler: „Weiter“ → Drag & Drop, Ablegen setzt den Befehl, × auch im Ziehen', () => {
+test('Popup: „Anpassen“ öffnet den Regler, begrenzt auf 1 … verfügbar', () => {
   const root = document.createElement('div');
-  const drops = [];
-  let ok = false;
-  let cancelled = 0;
-  const p = createTroopPicker(root, {
-    onHover: () => '',
-    onDrop: (x, y, n) => { drops.push(n); return ok ? { ok: true } : { ok: false, reason: 'kein Ziel' }; },
-    onCancel: () => { cancelled++; },
-  });
-  p.open({ name: 'Latium', available: 5, homeScreen: () => ({ x: 0, y: 0 }) });
+  const sent = [];
+  const p = createTroopPicker(root, { onConfirm: (n) => sent.push(n), onCancel: () => {} });
+  p.open({ title: 'A → B', available: 5 });
+  p.showAdjust();
+  assertEqual(p.stage, 'adjust');
+  p.setTroops(99);
+  assertEqual(p.troops, 5, 'nie mehr als verfügbar');
+  p.setTroops(0);
+  assertEqual(p.troops, 1, 'mindestens 1');
   p.setTroops(3);
-  p.startDrag();
-  assertEqual(p.stage, 'drag');
-  assert(!root.querySelector('#drag-layer').hidden, 'Zieh-Ebene aktiv');
-  assert(!p.dropAt(5, 5).ok, 'ungültiges Ziel');
-  assertEqual(p.stage, 'drag', 'bleibt im Ziehen');
-  ok = true;
-  assert(p.dropAt(5, 5).ok);
-  assertEqual(drops, [3, 3]);
-  assertEqual(p.stage, 'closed');
-  p.open({ name: 'Latium', available: 5, homeScreen: () => ({ x: 0, y: 0 }) });
-  p.startDrag();
+  p.confirm();
+  assertEqual(sent, [3]);
+}, { browserOnly: true });
+
+test('Popup: × bricht ab (in beiden Stufen), nichts wird gesendet', () => {
+  const root = document.createElement('div');
+  const sent = [];
+  let cancelled = 0;
+  const p = createTroopPicker(root, { onConfirm: (n) => sent.push(n), onCancel: () => { cancelled++; } });
+  p.open({ title: 'A → B', available: 4 });
   p.cancel();
-  assertEqual([p.stage, cancelled], ['closed', 1]);
+  p.open({ title: 'A → B', available: 4 });
+  p.showAdjust();
+  root.querySelector('.panel__close').click();
+  assertEqual([p.stage, cancelled, sent.length], ['closed', 2, 0]);
+  assert(root.querySelector('#troop-picker').hidden);
 }, { browserOnly: true });

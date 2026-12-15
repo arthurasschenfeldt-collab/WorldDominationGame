@@ -40,6 +40,7 @@ export function createMatchFlow(d) {
   let spectating = false;
   let fast = false;
   let lostShown = false;
+  let paused = false;        // Pause: Uhr steht (main hält die Spielzeit an), keine Befehle
   // Ausführphase
   let queue = [];
   let result = null;
@@ -58,6 +59,8 @@ export function createMatchFlow(d) {
     queue = [];
     spectating = false;
     lostShown = false;
+    paused = false;
+    d.onPause?.(false);
     source = null;
     d.picker.close();
     d.endScreen.show(null);
@@ -88,7 +91,7 @@ export function createMatchFlow(d) {
     const before = plan.orders.length;
     if (humanAlive()) plan.orders = routeOrders(state, human, plan.orders, config);
     if (plan.orders.length > before) message = `${plan.orders.length - before} Route(n) laufen weiter (1 Feld je Runde).`;
-    d.arrows.set(ownArrows());
+    showPlanned();
     for (const p of state.players) if (p.id !== human) plan.ready[p.id] = true;
     if (!humanAlive()) {
       plan.ready[human] = true;
@@ -97,16 +100,49 @@ export function createMatchFlow(d) {
     refresh();
   }
 
-  /** Pfeile der eigenen Befehle; Routen zeigen den Rest des Weges blass. */
+  /** Pfeile der eigenen Befehle (mit Helm in der Mitte); Routen zeigen den Rest des Weges blass. */
   function ownArrows(extra = []) {
     const color = d.colors[human];
     const list = [];
     for (const o of [...plan.orders.filter((x) => x.playerId === human), ...extra]) {
-      list.push({ from: o.from, to: o.to, troops: o.troops, color });
+      list.push({ from: o.from, to: o.to, troops: o.troops, color, civ: human });
       const rest = o.route ?? [];
       for (let i = 1; i < rest.length; i++) list.push({ from: rest[i - 1], to: rest[i], color, ghost: true });
     }
     return list;
+  }
+
+  /** Geplante eigene Befehle anzeigen: Pfeile + am Start nur noch die Rest-Truppen. */
+  function showPlanned(extra = []) {
+    d.arrows.set(ownArrows(extra));
+    d.setPlanned?.(plan ? plan.orders.filter((o) => o.playerId === human) : []);
+  }
+
+  const canOrder = () => mode === 'planning' && !paused && humanAlive() && !plan.ready[human]
+    && d.picker.stage === 'closed';
+
+  /**
+   * Liegt unter dem Finger ein eigener Helm mit verfügbaren Truppen? (Start eines Helm-Zugs)
+   * Gesucht wird der nächste eigene Helm innerhalb von view.touch.helmetGrabPx.
+   */
+  function dragStartAt(x, y) {
+    if (!canOrder()) return null;
+    const state = d.getState();
+    let best = null;
+    for (const t of state.territories) {
+      if (t.owner !== human) continue;
+      const available = availableTroops(state, plan.orders, human, t.id);
+      if (available < 1) continue;
+      const p = d.screenOf(t.id);
+      const dist = Math.hypot(p.x - x, p.y - y);
+      if (dist <= config.view.touch.helmetGrabPx && (!best || dist < best.dist)) best = { id: t.id, available, dist };
+    }
+    if (!best) return null;
+    source = best.id;
+    d.select(best.id);
+    message = `${tName(best.id)}: ${best.available} Truppe(n) – ziehe den Helm auf das Ziel.`;
+    refresh();
+    return { id: best.id, troops: best.available, color: '#' + d.colors[human].toString(16).padStart(6, '0') };
   }
 
   /** Gebiet unter dem Finger beim Ziehen → Hinweistext + Vorschau-Pfeile. */
@@ -114,63 +150,86 @@ export function createMatchFlow(d) {
     if (mode !== 'planning' || source === null) return '';
     const state = d.getState();
     const id = d.pickAt(x, y);
-    if (id === null || id === source) { d.arrows.set(ownArrows()); d.select(source); return ''; }
+    if (id === null || id === source) { showPlanned(); d.select(source); return ''; }
     const draft = routeDraft(state, human, source, id, config);
     if (!draft) return `${tName(id)}: kein Weg dorthin.`;
     d.select(id);
-    d.arrows.set(ownArrows([{ from: source, to: draft.to, troops: d.picker.troops, route: draft.route }]));
+    const available = availableTroops(state, plan.orders, human, source);
+    showPlanned([{ from: source, to: draft.to, troops: available, route: draft.route }]);
+    return describe(draft, id);
+  }
+
+  /** Kurzbeschreibung eines Ziels: Felder, Verteidigung des 1. Schritts, Kampf-Stopp. */
+  function describe(draft, id) {
+    const state = d.getState();
     const steps = draft.path.length - 1;
     let text = `→ ${tName(id)}`;
     if (steps > 1) text += ` · ${steps} Felder (1 je Runde)`;
-    const t = state.territories[draft.to];
-    if (t.owner !== human) {
+    if (state.territories[draft.to].owner !== human) {
       const def = defenseOf(state, draft.to, config);
       text += ` · ${steps > 1 ? `1. Schritt ${tName(draft.to)}: ` : ''}Verteidigung ${def.total}`;
       if (def.walls) text += ` (${def.walls} ${state.map.territories[draft.to].capitalOf ? 'Mauer' : 'Fort'})`;
+      if (def.resting) text += `, ${def.resting} ruhen`;
       if (steps > 1) text += ' – nach einem Kampf endet die Route';
     }
     return text;
   }
 
-  /** Marke losgelassen → Befehl (1. Schritt + Route) setzen. */
-  function dropAt(x, y, troops) {
+  let pending = null; // { draft, target } – wartet auf „Alle bewegen?“
+
+  /** Helm losgelassen → Ziel prüfen und das Popup „Alle bewegen?“ öffnen. */
+  function dropAt(x, y) {
     if (mode !== 'planning' || source === null) return { ok: false, reason: '' };
     const state = d.getState();
     const id = d.pickAt(x, y);
-    if (id === null || id === source) return { ok: false, reason: 'Kein Ziel – ziehe die Marke auf ein anderes Gebiet.' };
+    if (id === null || id === source) return { ok: false, reason: '' };
     const draft = routeDraft(state, human, source, id, config);
     if (!draft) return { ok: false, reason: `${tName(id)}: kein Weg dorthin.` };
-    const res = planOrder(state, plan, { playerId: human, from: source, to: draft.to, troops, route: draft.route }, ms(), config);
-    if (!res.ok) return { ok: false, reason: res.reason };
-    plan = res.plan;
-    message = draft.route
-      ? `Route ${tName(source)} → ${tName(id)} (${troops}): ${draft.path.length - 1} Felder, 1 je Runde.`
-      : `Befehl ${tName(source)} → ${tName(id)} (${troops}) bestätigt.`;
-    source = null;
-    d.select(null);
-    d.arrows.set(ownArrows());
-    refresh();
+    const available = availableTroops(state, plan.orders, human, source);
+    pending = { draft, target: id };
+    showPlanned([{ from: source, to: draft.to, troops: available, route: draft.route }]);
+    d.picker.open({ title: `${tName(source)} → ${tName(id)}`, detail: describe(draft, id), available });
     return { ok: true };
   }
 
-  function cancelPick() {
+  /** „Ja“ bzw. „Bestätigen“ im Popup → Befehl (1. Schritt + Route) setzen. */
+  function confirmOrder(troops) {
+    if (mode !== 'planning' || source === null || !pending || paused) return;
+    const { draft, target } = pending;
+    const res = planOrder(d.getState(), plan,
+      { playerId: human, from: source, to: draft.to, troops, route: draft.route }, ms(), config);
+    if (!res.ok) { d.picker.showError(res.reason); return; }
+    plan = res.plan;
+    message = draft.route
+      ? `Route ${tName(source)} → ${tName(target)} (${troops}): ${draft.path.length - 1} Felder, 1 je Runde.`
+      : `Befehl ${tName(source)} → ${tName(target)} (${troops}) bestätigt.`;
+    d.picker.close();
+    pending = null;
     source = null;
     d.select(null);
-    if (plan) d.arrows.set(ownArrows());
-    message = '';
+    showPlanned();
+    refresh();
+  }
+
+  function cancelPick(reason = '') {
+    pending = null;
+    source = null;
+    d.select(null);
+    if (plan) showPlanned();
+    message = reason;
     refresh();
   }
 
   function resetOrders() {
-    if (mode !== 'planning') return;
+    if (mode !== 'planning' || paused) return;
     plan = resetPlayerOrders(plan, human);
-    d.arrows.set(ownArrows());
+    showPlanned();
     message = 'Alle Befehle dieser Runde zurückgesetzt.';
     refresh();
   }
 
   function ready() {
-    if (mode !== 'planning') return;
+    if (mode !== 'planning' || paused) return;
     plan = markReady(plan, human);
     d.picker.close();
     resolve();
@@ -189,28 +248,17 @@ export function createMatchFlow(d) {
       if (next.phase === 'planning') startRound(); else refresh();
       return;
     }
-    if (mode !== 'planning' || !humanAlive() || plan.ready[human]) { d.select(id); return; }
+    if (mode !== 'planning' || !humanAlive() || plan.ready[human] || paused) { d.select(id); return; }
 
-    if (d.picker.stage !== 'closed') return; // Regler/Ziehen offen: Eingaben gehen dorthin
-    if (id === null) { source = null; d.select(null); refresh(); return; }
-    if (state.territories[id].owner === human) {
+    if (paused || d.picker.stage !== 'closed') return; // Pause oder Popup offen: keine Eingaben
+    // Antippen zeigt nur die Info-Karte; Befehle entstehen durch Ziehen des Helms
+    source = null;
+    d.select(id === d.getSelected?.() ? null : id);
+    if (id !== null && state.territories[id].owner === human) {
       const available = availableTroops(state, plan.orders, human, id);
-      if (available < 1) {
-        source = null;
-        d.select(id);
-        message = `${tName(id)}: keine verfügbaren Truppen (ruhend oder schon verplant).`;
-        refresh();
-        return;
-      }
-      source = id;
-      d.select(id);
-      message = '';
-      d.picker.open({ name: tName(id), available, homeScreen: () => d.screenOf(id) });
-    } else {
-      source = null;
-      d.select(id === d.getSelected?.() ? null : id);
-      message = '';
-    }
+      message = available > 0 ? `${tName(id)}: ${available} Truppe(n) – ziehe den Helm auf ein Ziel.`
+        : `${tName(id)}: keine verfügbaren Truppen (ruhend oder schon verplant).`;
+    } else message = '';
     refresh();
   }
 
@@ -221,6 +269,7 @@ export function createMatchFlow(d) {
     result = resolveRound(state, plan.orders, seed, config);
     queue = [...result.events];
     mode = 'replay';
+    d.setPlanned?.([]);
     source = null;
     d.select(null);
     d.picker.close();
@@ -385,20 +434,25 @@ export function createMatchFlow(d) {
       const total = config.roundDurationSec * 1000;
       d.roundBar.show({
         title: spectating ? `Zuschauen · Runde ${round}` : `Runde ${round} · Planung`,
-        sub: spectating ? 'Die KIs planen …'
-          : message || (mine ? `${mine} Befehl(e) geplant. „Fertig“, wenn du bereit bist.`
-            : 'Tippe dein Gebiet, wähle die Truppen und ziehe sie aufs Ziel.'),
+        sub: paused ? 'Pausiert – die Uhr steht. Drücke „Weiter“, um fortzufahren.'
+          : spectating ? 'Die KIs planen …'
+            : message || (mine ? `${mine} Befehl(e) geplant. „Fertig“, wenn du bereit bist.`
+              : 'Ziehe einen deiner Helme auf ein Ziel.'),
         timeLeftMs: spectating ? null : timeLeftMs(plan, ms(), config),
         totalMs: total,
-        canReady: !spectating && humanAlive(),
-        canReset: !spectating && mine > 0,
+        canReady: !spectating && humanAlive() && !paused,
+        canReset: !spectating && mine > 0 && !paused,
+        canPause: true,
+        paused,
       });
     } else if (mode === 'replay') {
       d.roundBar.show({
         title: `${spectating ? 'Zuschauen · ' : ''}Runde ${round} · Ausführung`,
-        sub: message,
-        showFast: true,
+        sub: paused ? 'Pausiert – die Ausführung steht.' : message,
+        showFast: !paused,
         fastOn: fast,
+        canPause: true,
+        paused,
       });
     } else {
       d.roundBar.show({ title: 'Spielende', sub: '' });
@@ -408,7 +462,16 @@ export function createMatchFlow(d) {
 
   return {
     newGame, tap, tick, watch,
-    resetOrders, ready, hoverAt, dropAt, cancelPick,
+    resetOrders, ready, hoverAt, dropAt, cancelPick, dragStartAt, confirmOrder,
+    /** Pause an/aus: Uhr und Animationen stehen (Spielzeit in main.js), Befehle gesperrt. */
+    togglePause() {
+      if (mode !== 'planning' && mode !== 'replay') return;
+      paused = !paused;
+      if (paused) { d.picker.close(); pending = null; source = null; d.select(null); if (plan && mode === 'planning') showPlanned(); }
+      d.onPause?.(paused);
+      refresh();
+    },
+    get paused() { return paused; },
     toggleFast() { fast = !fast; refresh(); },
     /** Testhilfe: Planung sofort beenden. */
     finishNow() { if (mode === 'planning') resolve(); },
