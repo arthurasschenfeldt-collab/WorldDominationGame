@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <!-- Mobile-Viewport: kein Zoomen der Seite, Inhalt bis in die Ecken (Notch) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="theme-color" content="#2b3550">
+  <title>WorldDominationGame</title>
+  <link rel="stylesheet" href="./style.css">
+
+  <!-- Fehler-Banner zuerst laden (klassisches Skript, kein Modul),
+       damit es auch Fehler beim Laden der Module anzeigen kann. -->
+  <script src="./src/ui/errorBanner.js"></script>
+
+  <!-- Import-Map: Three.js fest gepinnt auf Version 0.170.0.
+       Für die Offline-PWA später auf ./vendor/... umstellen (siehe vendor/README.md). -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <!-- Hier zeichnet Three.js das 3D-Brett hinein -->
+  <canvas id="game-canvas" aria-label="3D-Spielbrett"></canvas>
+
+  <!-- Dezentes Titel-/Status-Overlay -->
+  <header id="hud-title">
+    <div class="hud-title__name">WorldDomination</div>
+    <div class="hud-title__status" id="hud-status">Meilenstein 1 – Diorama-Basis</div>
+  </header>
+
+  <!-- Ansicht zurücksetzen (Touch-Ziel ≥ 44×44 px) -->
+  <button id="btn-reset-view" class="hud-button" type="button" aria-label="Ansicht zurücksetzen">⟲</button>
+
+  <!-- Kurzer Bedienhinweis, blendet sich nach einigen Sekunden aus -->
+  <div id="hud-hint">1 Finger: verschieben · 2 Finger: zoomen &amp; drehen</div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
