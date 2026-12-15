@@ -63,9 +63,9 @@ src/render/              Three.js-Darstellung
   geometryUtils.js       part()/mergeParts(): Grundformen → 1 Geometrie mit Vertex-Farben; bevelBox, lathe
   board.js               die Karte: Gelände-Mesh (200² Segmente, Textur, Auswahl über emissiveMap), endet bündig
                          (kein Rahmen, kein Schweben)
-  surroundings.js        „unerkundetes Land“ rund um die Karte: bemalte Pergamentfläche (Waben, Skizzen,
-                         Windrose, Kartusche, Nebelsaum), ziehende Nebelschwaden (über der Karte ausmaskiert),
-                         Ferndunst (scene.fog)
+  surroundings.js        „unerkundetes Land“ rund um die Karte (Dunkelbraun/Sepia): Waben, Skizzen, Kartenschmuck aus
+                         config.view.surroundings.ornaments (Windrosen + Kurslinien, Galeonen, Anker, Maßstab,
+                         Kartusche), Tuschelinie + formtreuer Schatten am Kartenrand, Nebelschwaden, Ferndunst
   decorations.js         Deko je Gebiet auf Geländehöhe (Baumgruppen, Weiler, Gehöfte, Felsen, Bergwald), Boote;
                          gibt { group, recolor(owners, colors) } zurück
   cities.js              Hauptstädte: 4 Häuserringe (abgestufte Höhen), Hauptstraßen, Mauer mit Toren/Türmen, Hafen
@@ -109,7 +109,7 @@ vendor/                  später: Three.js lokal für die Offline-PWA
 - **Besitzwechsel:** main.js ruft `painter.paint(owners)` und `decorations.recolor(owners, CIV_COLORS)` gemeinsam auf.
 - **Kompass-Knopf** (`#btn-compass` in index.html): Die SVG-Rose wird jedes Bild um `rig.getAzimuth()` gedreht.
 - **HUD-Stil:** Pergament-Karten (`--parchment`, Messingrand `--brass`, Serifenschrift `--serif`) und runde Holz-Knöpfe (`--wood`) mit SVG-Linien-Icons – keine Emojis in Bedienelementen.
-- **Umgebung:** Alles in surroundings.js liegt außerhalb der Karte und nie höher als die Kartenoberfläche (TILE_TOP). Neue Kartenschmuck-Elemente dort auf die Pergamentfläche malen.
+- **Umgebung:** Alles in surroundings.js liegt außerhalb der Karte und nie höher als die Kartenoberfläche (TILE_TOP). Neuen Kartenschmuck als Eintrag in `view.surroundings.ornaments` anlegen (type: rose/ship/anchor/scale/cartouche). Nichts darf über den Kartenrand ragen; an der Kante gibt es keinen Rahmen und keinen hellen Saum, nur Tuschelinie + Schatten (`ctx.shadowBlur`).
 - `window.__game` (getState/select/getSelected/getViewer/idAt/getAzimuth/getCamera/getPolar) ist nur für Browser-Tests gedacht.
 - **Gesten testen:** Playwright + CDP `Input.dispatchTouchEvent` mit mehreren Touch-Punkten. Die Kameraposition je Schritt über `__game.getCamera()` aufzeichnen und auf Sprünge prüfen.
 
@@ -169,6 +169,12 @@ vendor/                  später: Three.js lokal für die Offline-PWA
   - Robuster Tap (Ebenen-Rückfall).
   - Krone an Hauptstädten, Icons in der Info-Karte.
   - Wolken-Modul entfernt.
+  - 51 Tests.
+- **6. Upgrade (dunkelbraunes Umfeld & Kartenschmuck) abgeschlossen:**
+  - Umfeld in Dunkelbraun/Sepia.
+  - Historischer Kartenschmuck: Windrosen mit Kurslinien, Segelschiffe, Anker, Maßstab.
+  - Rand wirklich bündig (Saum, Innenschatten und überstehender Schattenstreifen entfernt).
+  - Steuerung geprüft.
   - 51 Tests.
 
 ## Nächste Session: Meilenstein 4 – Spielbare Partie gegen 3 KIs

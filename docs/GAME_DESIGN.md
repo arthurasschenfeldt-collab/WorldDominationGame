@@ -183,7 +183,7 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 | A32 | **Kamera-Gefühl** | Verschieben und Drehen mit Trägheit (Damping), Zwei-Finger-Drehung mit weichem Nachlauf, geglätteter Zoom. Beim Wechsel 1 ↔ 2 Finger wird der Bezugspunkt neu gesetzt, damit nichts springt. Alle Werte stehen in `config.js` unter `view.camera`. | Feintuning nach Tests auf echten Geräten |
 | A33 | **Wolken-Abstand** | *(entfällt im 5. Upgrade)* Die schwebenden Wolken wurden durch das unerkundete Land ersetzt. Dessen Nebelschwaden liegen nie höher als die Kartenoberfläche und sind über der Karte ausgeblendet. | – |
 | A34 | **Besitzfarben** | Kräftige, eindeutige Farben in `view.colors`: Rom Kaiserrot, Ägypten Safrangelb, Griechenland Königsblau, Babylon Smaragdgrün. Gebietsflächen bestehen zu 78 % aus der Besitzfarbe, neutrale Gebiete sind helles Pergament mit grauer Kante. | – |
-| A35 | **Unerkundetes Land** | Die Karte endet bündig ohne Rahmen. Rundherum liegt auf gleicher Höhe eine große Pergamentfläche im Stil unerkundeter Strategiekarten: feines Wabenraster, skizzierte Berge, Wälder, Hügel, Wellen und Schiffe, Windrose, Kartusche „Terra incognita“, weicher Nebelsaum am Kartenrand, ziehende Nebelschwaden und Ferndunst. Werte in `view.surroundings`. Rein optisch. | Soll das unerkundete Land später echte Karte werden (größere Welt)? |
+| A35 | **Unerkundetes Land** | *(überarbeitet im 6. Upgrade)* Die Karte endet bündig ohne Rahmen. Rundherum liegt auf gleicher Höhe eine große Fläche im Stil historischer Seekarten. Grundton warmes Dunkelbraun/Sepia mit feinem Wabenraster und zarten Skizzen (Berge, Wälder, Hügel, Wellen). Kartenschmuck: Windrosen mit Goldspitzen, Kurslinien, Segelschiffe, Anker, Maßstab, Kartusche „Terra incognita“. Am Kartenrand nur eine scharfe Tuschelinie und ein weicher, formtreuer Schatten. Ferndunst und dezente Nebelschwaden. Farben, Dichte und Positionen in `view.surroundings`. Rein optisch. | Soll das unerkundete Land später echte Karte werden (größere Welt)? |
 | A36 | **Vor/Zurück** | Zwei Finger gemeinsam nach oben fahren den Blick nach vorne in die Karte, nach unten zurück (weich, `view.camera.forwardSpeed`). Der Blickpunkt bleibt höchstens `panMargin` (0,15) über dem Kartenrand. 1 Finger verschiebt weiterhin frei. | – |
 | A37 | **Kartensymbole** | Hauptstadtnamen tragen eine kleine goldene Krone. Die Info-Karte zeigt je Zeile ein feines Linien-Symbol (Schild, Helm, Mond, Ähre, Krone, Turm, Pfeil, Fahne, Verbindungen). Alle Symbole liegen auf freien Flächen (Namensfläche inkl. Krone wird freigehalten). | – |
 | A23 | **Kartenform** | Feste Karte (gleicher `mapSeed`), spiegelsymmetrisch für Fairness. Größere Base-Gebiete in den Ecken, neutrale Mitte mit großem Zentrum („Rabenkamm“). | Soll es später mehrere Karten zur Auswahl geben? |
@@ -211,6 +211,22 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
   - Jedes Monument trägt eine wehende Flagge in der Erkennungsfarbe.
 - **Fort:** grauer, fein gemauerter Wehrturm auf einer achteckigen Bastion mit Zinnen, Gesimsbändern und Schießscharten. Oben steht ein **Schütze** in Besitzfarbe, darüber `15` oder `15+X` (im Nebel „?“). Auf einem Fort gibt es **keinen Helm**.
 - **Um den Anker bleibt Platz frei** von Deko, damit Fort, Helm und Monument immer gut sichtbar sind.
+
+### Dunkelbraunes Umfeld & historischer Kartenschmuck (6. Upgrade nach M3)
+
+- **Umfeld:** gleiche Grundstruktur (Wabenraster, Skizzen, Dunst), aber in warmem Dunkelbraun/Sepia (`view.surroundings.paper`, `haze`). Weniger, zartere Skizzen (`sketchCount`), damit es ruhig bleibt.
+- **Kartenschmuck** (Liste `view.surroundings.ornaments`):
+  - große Windrose mit Goldspitzen, Gradstrichen und Kurslinien wie auf Portolankarten;
+  - kleine Windrose im Nordosten;
+  - vier Segelschiffe mit hellen Segeln, Wimpel und Bugwellen;
+  - drei Anker mit Tau;
+  - Maßstab „Meilen“ und die Kartusche „Terra incognita“.
+  - Alles liegt außerhalb der Karte. Skizzen halten Abstand zum Schmuck.
+- **Bündiger Rand:** Der helle Nebelsaum am Kartenrand ist entfernt, ebenso der breite dunkle Innenrand der Karte und ein über die Ecken hinausragender Schattenstreifen. Übrig bleiben eine scharfe Tuschelinie genau auf der Kante und ein weicher Schatten, der der Kartenform folgt (`edgeShadow`). Die Umgebung liegt nur 1,5 mm unter der Kartenoberfläche.
+- **Steuerung unverändert geprüft:**
+  - feste Neigung, 360° drehen, 2 Finger hoch/runter = vor/zurück;
+  - Grenze 0,15 über dem Kartenrand;
+  - Antippen überall zuverlässig.
 
 ### Unerkundetes Land & Vor/Zurück (5. Upgrade nach M3)
 

@@ -239,7 +239,7 @@ export function createMapPainter(gen, mapData, resolution, terrain) {
       const x = i % R;
       const y = (i - x) / R;
       const edge = Math.min(x, y, R - 1 - x, R - 1 - y) / R;
-      const age = (0.9 + stain[i] * 0.14) * (edge < 0.06 ? 0.82 + edge * 3 : 1) * (0.95 + (grain[i] / 255) * 0.07);
+      const age = (0.9 + stain[i] * 0.14) * (edge < 0.008 ? 0.9 + edge * 12 : 1) * (0.95 + (grain[i] / 255) * 0.07);
       const o = i * 4;
       data[o] = Math.min(255, r * age);
       data[o + 1] = Math.min(255, g * age * 0.985);

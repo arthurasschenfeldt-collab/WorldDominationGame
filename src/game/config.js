@@ -84,16 +84,34 @@ export const CONFIG = Object.freeze({
       babylon: 0x12924a,     // Smaragdgrün
       neutral: 0x9b9384,     // Steingrau (neutrale Gebiete: helles Pergament, graue Kante)
     }),
-    // Umgebung rund um die Karte: „unerkundetes Land“ im Stil alter Strategiekarten
+    // Umgebung rund um die Karte: „unerkundetes Land“ im Stil historischer Seekarten (Sepia/Dunkelbraun)
     surroundings: Object.freeze({
       size: 46,              // Seitenlänge der bemalten Umgebungsfläche (3D-Einheiten)
-      paper: 0xcbb68f,       // Pergament-Grundton der Umgebung (gedämpfter als die Karte)
-      ink: 0x5a4330,         // Tinte der Skizzen (Berge, Bäume, Wellen, Waben)
-      haze: 0xe9dcc0,        // Dunst in der Ferne (Nebel & Horizont)
+      paper: 0x9a7a52,       // warmes, historisches Dunkelbraun (Grundton der Umgebung)
+      ink: 0x2b1a0e,         // dunkle Sepia-Tinte für Skizzen und Kartenschmuck
+      gold: 0xd0a254,        // Gold-Akzente (Windrosen-Spitzen)
+      sail: 0xe6d6b0,        // helle Segel / Kartusche (Pergamentton)
+      haze: 0x8c6f4c,        // Dunst in der Ferne (passt zum Dunkelbraun)
       fogNear: 24,           // ab hier verblasst die Umgebung im Dunst …
       fogFar: 70,            // … bis sie hier ganz im Dunst verschwindet
       cloudDrift: 0.004,     // Zuggeschwindigkeit der Nebelschwaden über dem unerkundeten Land
-      edgeMist: 0.55,        // Breite des weichen Nebelsaums direkt am Kartenrand (3D-Einheiten)
+      mistOpacity: 0.3,      // Deckkraft der Nebelschwaden (dezent)
+      sketchCount: 380,      // Anzahl kleiner Landschafts-Skizzen (ruhig halten!)
+      edgeShadow: 0.18,      // weicher Schatten direkt außerhalb des Kartenrands (3D-Einheiten)
+      // Kartenschmuck (Positionen in 3D-Einheiten, Karte reicht von −3.5 bis +3.5)
+      ornaments: Object.freeze([
+        { type: 'cartouche', x: 0, z: -5.0, w: 4.2, text: 'Terra incognita' },
+        { type: 'rose', x: -5.8, z: 4.4, r: 1.05, rhumb: true },
+        { type: 'rose', x: 6.7, z: -5.8, r: 0.8 },
+        { type: 'ship', x: 5.7, z: 1.3, s: 0.55, flip: true },
+        { type: 'ship', x: -6.1, z: -2.3, s: 0.5 },
+        { type: 'ship', x: 1.6, z: 5.0, s: 0.4, flip: true },
+        { type: 'ship', x: -3.3, z: -6.7, s: 0.42 },
+        { type: 'anchor', x: 6.3, z: -2.5, s: 0.32 },
+        { type: 'anchor', x: -6.7, z: 1.7, s: 0.3 },
+        { type: 'anchor', x: 4.4, z: -7.1, s: 0.28 },
+        { type: 'scale', x: 5.7, z: 4.1, w: 2.0 },
+      ]),
     }),
     sky: Object.freeze({
       top: '#7fbfee',        // klares Himmelblau
