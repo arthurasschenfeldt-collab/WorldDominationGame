@@ -31,17 +31,20 @@
   <!-- Hier zeichnet Three.js das 3D-Brett hinein -->
   <canvas id="game-canvas" aria-label="3D-Spielbrett"></canvas>
 
+  <!-- HUD: alle Bedienelemente über dem Spielfeld (Panels werden per JS ergänzt) -->
+  <div id="hud">
   <!-- Dezentes Titel-/Status-Overlay -->
   <header id="hud-title">
     <div class="hud-title__name">WorldDomination</div>
-    <div class="hud-title__status" id="hud-status">Meilenstein 1 – Diorama-Basis</div>
+    <div class="hud-title__status" id="hud-status">Meilenstein 2 – Karte &amp; Zivilisationen</div>
   </header>
 
   <!-- Ansicht zurücksetzen (Touch-Ziel ≥ 44×44 px) -->
   <button id="btn-reset-view" class="hud-button" type="button" aria-label="Ansicht zurücksetzen">⟲</button>
 
   <!-- Kurzer Bedienhinweis, blendet sich nach einigen Sekunden aus -->
-  <div id="hud-hint">1 Finger: verschieben · 2 Finger: zoomen &amp; drehen</div>
+  <div id="hud-hint">Tippen: Feld wählen · 1 Finger: verschieben · 2 Finger: zoomen &amp; drehen</div>
+  </div>
 
   <script type="module" src="./src/main.js"></script>
 </body>

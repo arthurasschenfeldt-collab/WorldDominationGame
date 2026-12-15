@@ -82,8 +82,6 @@ body {
 
 .hud-button {
   position: absolute;
-  right: calc(var(--safe-right) + 14px);
-  bottom: calc(var(--safe-bottom) + 14px);
   min-width: 48px;               /* Touch-Ziel ≥ 44×44 px */
   min-height: 48px;
   border: 1px solid rgba(255, 255, 255, 0.35);
@@ -99,6 +97,106 @@ body {
 }
 
 .hud-button:active { transform: scale(0.94); }
+
+#btn-reset-view {
+  right: calc(var(--safe-right) + 14px);
+  bottom: calc(var(--safe-bottom) + 14px);
+}
+
+#btn-dev {
+  top: calc(var(--safe-top) + 12px);
+  right: calc(var(--safe-right) + 14px);
+  font-size: 22px;
+}
+
+/* ==========================================================
+   Panels: Feld-Info (unten links) & Vorschau (oben rechts)
+   ========================================================== */
+
+.panel {
+  position: absolute;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(30, 34, 52, 0.72);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  color: var(--hud-text);
+  font-size: 14px;
+  touch-action: manipulation;
+}
+
+.panel[hidden] { display: none; }
+
+.panel__close {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--hud-text);
+  font-size: 24px;
+  cursor: pointer;
+}
+
+#tile-info {
+  left: calc(var(--safe-left) + 14px);
+  bottom: calc(var(--safe-bottom) + 14px);
+  width: min(300px, calc(100vw - 100px));
+  padding-right: 48px;
+}
+
+.tile-info__title {
+  font-weight: 700;
+  font-size: 17px;
+  margin-bottom: 6px;
+  padding-left: 12px;
+  border-left: 5px solid var(--civ-color, #8a857b);
+}
+
+.tile-info__list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  margin: 0;
+}
+
+.tile-info__list dt { opacity: 0.75; }
+.tile-info__list dd { margin: 0; font-weight: 600; }
+
+#dev-panel {
+  top: calc(var(--safe-top) + 70px);
+  right: calc(var(--safe-right) + 14px);
+  width: min(270px, calc(100vw - 28px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#dev-panel[hidden] { display: none; }
+
+.panel__heading { font-weight: 700; }
+.panel__hint { font-size: 12px; opacity: 0.75; }
+.panel__row { display: flex; gap: 8px; }
+.panel__row .panel__button { flex: 1; }
+
+.panel__button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--hud-text);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.panel__button:active { background: rgba(255, 255, 255, 0.25); }
+.panel__button:disabled { opacity: 0.4; }
 
 #hud-hint {
   position: absolute;
@@ -160,4 +258,6 @@ body {
 /* Hochformat: Hinweis etwas kleiner */
 @media (orientation: portrait) {
   #hud-hint { font-size: 12px; }
+  /* Hochformat: Info-Karte über dem Hinweis, schmaler */
+  #tile-info { width: calc(100vw - 100px); font-size: 13px; }
 }

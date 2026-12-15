@@ -1,25 +1,87 @@
 /*
- * Einstiegspunkt: verbindet Konfiguration, 3D-Szene, Kamera und HUD.
- * Meilenstein 1: nur das schwebende Diorama-Brett mit Touch-Kamera.
+ * Einstiegspunkt: verbindet Konfiguration, Zustand, 3D-Szene, Kamera und HUD.
+ * Meilenstein 2: Karte mit Zivilisationen, Monumenten, Helmen, Schlafsymbol,
+ * Antippen von Feldern und Vorschau-Panel (noch keine Spielrunden).
  */
 import { CONFIG } from './game/config.js';
+import { createMapLayout } from './game/map.js';
+import {
+  createDemoState, setResting, toggleResting, adjustTroops, sleepTestActive,
+} from './game/demoState.js';
 import { createScene } from './render/scene.js';
 import { createCameraRig } from './render/camera.js';
+import { createTapPicker } from './ui/tapPicker.js';
+import { createTileInfo } from './ui/tileInfo.js';
+import { createDevPanel } from './ui/devPanel.js';
 
-const HINT_VISIBLE_MS = 6000;
+const HINT_VISIBLE_MS = 7000;
 
 function start() {
   const canvas = document.getElementById('game-canvas');
+  const hud = document.getElementById('hud');
+  const layout = createMapLayout(CONFIG);
 
   let view;
   try {
-    view = createScene(canvas, { gridSize: CONFIG.gridSize });
+    view = createScene(canvas, layout);
   } catch (err) {
     window.showGameError?.('3D-Grafik (WebGL) konnte nicht gestartet werden: ' + err.message);
     return;
   }
-  const { renderer, scene, board, update: updateScene } = view;
+  const { renderer, scene, board, markers, selection, update: updateScene } = view;
   const rig = createCameraRig(canvas, board.size);
+
+  // --- Zustand (reines JSON) & Auswahl -----------------------------------------
+  let state = createDemoState(CONFIG);
+  let selectedId = null;
+  let seed = CONFIG.defaultSeed;
+
+  const tileInfo = createTileInfo(hud, CONFIG, () => select(null));
+  const devPanel = createDevPanel(hud, {
+    onToggleSleepDemo() {
+      setState(setResting(state, state.sleepTestTiles, !sleepTestActive(state)));
+    },
+    onToggleSleepSelected() {
+      if (selectedId !== null) setState(toggleResting(state, selectedId));
+    },
+    onTroops(delta) {
+      if (selectedId !== null) setState(adjustTroops(state, selectedId, delta));
+    },
+    onReroll() {
+      seed += 1;
+      const fresh = createDemoState(CONFIG, seed);
+      // Schlaf-Testfelder wie bisher beibehalten
+      setState(setResting(fresh, fresh.sleepTestTiles, sleepTestActive(state)));
+    },
+  });
+
+  /** Neuen Zustand übernehmen und alles Sichtbare aktualisieren. */
+  function setState(next) {
+    state = next;
+    markers.sync(state);
+    refreshUi();
+  }
+
+  function select(id) {
+    selectedId = id;
+    board.setHighlight(id);
+    selection.select(id);
+    refreshUi();
+  }
+
+  function refreshUi() {
+    const tile = selectedId === null ? null : state.tiles[selectedId];
+    tileInfo.show(tile);
+    devPanel.refresh({ sleepDemoOn: sleepTestActive(state), selectedTile: tile });
+  }
+
+  // Antippen: gleiches Feld nochmal → Auswahl aufheben; daneben → aufheben
+  createTapPicker(canvas, () => rig.camera, board.group, layout.gridSize, (id) => {
+    select(id === selectedId ? null : id);
+  });
+
+  markers.sync(state);
+  refreshUi();
 
   // --- Größe an Bildschirm / Drehung anpassen -------------------------------
   function resize() {
@@ -54,6 +116,8 @@ function start() {
     renderer.render(scene, rig.camera);
   });
 
+  // Für Tests/Fehlersuche (z. B. im Browser-Test): aktueller Zustand
+  window.__game = { getState: () => state, select, getSelected: () => selectedId };
   window.__gameStarted = true; // Signal an den Fehler-Banner-Wächter
 }
 

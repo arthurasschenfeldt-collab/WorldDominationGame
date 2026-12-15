@@ -30,7 +30,7 @@
 
 ## 3. Die 4 Zivilisationen
 
-| # | Zivilisation | Ecke (Annahme) | Optik / Monument | 3D-Symbol |
+| # | Zivilisation | Ecke (fest) | Optik / Monument | 3D-Symbol |
 |---|---|---|---|---|
 | 1 | **Römisches Imperium** | Nordwest | Terrakotta, warmer Stein, römische Monument-Architektur, Zypressen/Pinien, gepflasterte Plätze | römischer Helm |
 | 2 | **Ägypten** | Nordost | Wüstensand, Dünen, Oasen, Palmen, **Pyramiden**, **Boote im Nil** | Pharaonenhelm |
@@ -149,11 +149,37 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 | A5 | **Zeitpunkte der KI-Befehle** | Die KIs berechnen ihre Befehle sofort, bekommen aber **simulierte Klickzeitpunkte** über die 30 s verteilt (per PRNG, je nach Persönlichkeit: Aggressiv eher früh, Vorsichtig eher spät). Sonst wäre die KI immer „schneller“. | – |
 | A6 | **Truppenproduktion** | +1 pro eigenem Feld und Runde, zu Rundenbeginn. Hauptstadt und Forts produzieren nicht mehr als andere Felder. | Wert nach Testspielen anpassen. |
 | A7 | **Startwerte** | 5 Truppen pro Startfeld, 3 Truppen pro neutralem Feld. | – |
-| A8 | **Ecken-Zuordnung** | Rom NW, Ägypten NO, Griechenland SW, Babylon SO. „Zufall“ wählt die Zivilisation, die Ecke ergibt sich daraus. | Soll der Mensch immer unten (vorne) starten? Dann wird die Kamera gedreht, nicht die Karte. |
+| A8 | **Ecken-Zuordnung** | **Fest:** Rom NW (A1), Ägypten NO (G1), Griechenland SW (A7), Babylon SO (G7). „Zufall“ wählt die Zivilisation, die Ecke ergibt sich daraus. | Soll die Kamera beim Start auf die eigene Ecke blicken? (Karte bleibt immer gleich.) |
 | A9 | **Mehrere Befehle vom selben Feld** | Erlaubt, solange verfügbare Truppen übrig sind (z. B. 3 nach Norden und 2 nach Osten). | – |
 | A10 | **Zufallsereignisse** | Höchstens 1 Ereignis pro Runde mit Chance `eventChancePerRound` (25 %), angewendet nach der Ausführphase. | – |
 | A11 | **Spielende ohne Sieger** | Sicherheitsgrenze `maxRounds`. Danach gewinnt, wer die meisten Gebiete hat. | – |
 | A12 | **Neutrale Felder** | Neutrale Truppen greifen nie an und wachsen nicht. | – |
+| A13 | **Feldnamen** | Wie beim Schach: Spalte A–G (links → rechts), Zeile 1–7 (hinten → vorne). A1 = Rom-Hauptstadt. | – |
+| A14 | **Landschaft ist rein optisch** | Startgebiete zeigen die Landschaft ihrer Zivilisation. Neutrale Felder sind schlicht und nehmen zur nächsten Ecke hin deren Stil an. Kein Feld bekommt dadurch einen Bonus. | Soll sich die Optik eines Feldes nach einer Eroberung ändern? Bisher zeigen nur Helm, Zahlen-Schild und Farbe den Besitzer. |
+| A15 | **Hauptstadt-Feld** | Das Monument steht auf dem 1×1-Hauptstadtfeld (Eckfeld). Die anderen 3 Startfelder zeigen passende Bauten (z. B. Nil mit Booten, Äcker mit Fluss). | – |
+| A16 | **Demo-Zustand (nur M2)** | Die Vorschau setzt pro Zivilisation **1 Demo-Fort** auf das Startfeld diagonal zur Hauptstadt. Neutrale Felder bekommen zufällig 0–5 Truppen. Echte Startwerte und die Platzierung von 2 Forts folgen ab M3/M4. | – |
+| A17 | **Anzeige der Ruhe-Regel** | Ruht mindestens 1 Truppe, erscheint „Zzz“ über dem Helm und der Helm kippt schläfrig zur Seite. Die Info-Karte nennt die Zahl der ruhenden Truppen. | – |
+| A18 | **Antippen** | Ein kurzer Tap wählt ein Feld (Hervorhebung + Info-Karte). Ein erneuter Tap auf dasselbe Feld oder ein Tap daneben hebt die Auswahl auf. Ziehen und 2-Finger-Gesten wählen nichts aus. | Ab M4 öffnet der Tap das Befehlsmenü (Ziehen/Angreifen). |
+
+---
+
+## 9a. Darstellung auf dem Brett (seit Meilenstein 2)
+
+- **Pro Feld:** schwebender 3D-Helm (Zivilisation des Besitzers, neutral = graue Spielfigur) auf einem farbigen Sockel, darüber ein Zahlen-Schild mit der Truppenanzahl.
+- **Erkennungsfarben:** Rom Rot, Ägypten Gold, Griechenland Blau, Babylon Grün, neutral Grau.
+- **Helme:**
+  - Rom: Bronzehelm mit rotem Querkamm.
+  - Ägypten: blaue Pharaonenkrone mit Gold und Kobra.
+  - Griechenland: korinthischer Helm mit Augenschlitz und blauem Längskamm.
+  - Babylon: goldener Spitzhelm mit Lapis-Bändern und grünem Busch.
+- **Monumente (Hauptstadt):**
+  - Rom: Amphitheater-Rundbau mit Bögen.
+  - Ägypten: Pyramiden mit Goldspitze und Obelisk.
+  - Griechenland: Akropolis-Tempel auf Terrassen.
+  - Babylon: Hängende Gärten.
+  - Jedes Monument trägt eine wehende Flagge in der Erkennungsfarbe.
+- **Fort:** runder Steinturm mit Zinnen in der Feldmitte; der Helm schwebt darüber.
+- **Feldmitte bleibt frei** von Deko, damit Fort und Helm immer gut sichtbar sind.
 
 ---
 
@@ -191,7 +217,7 @@ KIs nutzen dieselbe `Orders`-Schnittstelle und denselben seedbaren Zufall wie de
 | # | Inhalt | Status |
 |---|---|---|
 | M1 | Fundament, Doku & schwebendes 3D-Diorama-Brett mit Touch-Kamera | ✅ fertig |
-| M2 | 7×7-Karte, Monumente der 4 Zivilisationen, 3D-Helme & Schlafsymbol | offen |
+| M2 | 7×7-Karte, Monumente der 4 Zivilisationen, 3D-Helme & Schlafsymbol | ✅ fertig |
 | M3 | Reine Spiellogik + Browser-Testseite `tests.html` | offen |
 | M4 | Spielbare Partie gegen 3 KIs (Planung, Haken-Bestätigung, Kampf-Animation) | offen |
 | M5 | Zufallsereignisse | offen |

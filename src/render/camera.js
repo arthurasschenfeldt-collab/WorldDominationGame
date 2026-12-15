@@ -24,7 +24,8 @@ const MIN_POLAR = 0.2;              // fast von oben
 const MAX_POLAR = 1.15;             // flachster Blickwinkel (≈ 66°)
 const MIN_DISTANCE = 3.2;           // nächster Zoom
 const TARGET_Y = -0.7;              // Blickpunkt leicht unter der Oberfläche → Sockel sichtbar
-const BOUNDING_RADIUS = 5.6;        // grob: Radius einer Kugel um das ganze Brett
+const START_ZOOM = 0.8;             // Start etwas näher als „alles passt sicher“
+const BOUNDING_RADIUS = 5.8;        // grob: Radius einer Kugel um das ganze Brett
 
 /**
  * @param {HTMLCanvasElement} canvas
@@ -32,6 +33,7 @@ const BOUNDING_RADIUS = 5.6;        // grob: Radius einer Kugel um das ganze Bre
  */
 export function createCameraRig(canvas, boardSize) {
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100);
+  camera.layers.enable(1); // Ebene 1 = Zahlen-Schilder & Schlafsymbol (Sprites)
   const controls = new MapControls(camera, canvas);
 
   controls.enableDamping = true;     // weiches Nachgleiten
@@ -65,7 +67,7 @@ export function createCameraRig(canvas, boardSize) {
   /** Startansicht herstellen. */
   function resetView() {
     controls.target.set(0, TARGET_Y, 0);
-    const offset = new THREE.Vector3().setFromSphericalCoords(fitDistance, START_POLAR, START_AZIMUTH);
+    const offset = new THREE.Vector3().setFromSphericalCoords(fitDistance * START_ZOOM, START_POLAR, START_AZIMUTH);
     camera.position.copy(controls.target).add(offset);
     camera.lookAt(controls.target);
     controls.update();

@@ -4,7 +4,7 @@
  * Aufbau von oben nach unten:
  *   1. Gebietskacheln (gridSize × gridSize) – leicht abgesetzt, die Fugen
  *      dazwischen deuten das Raster an
- *   2. Grasschicht (etwas breiter als der Rest → kleine Überhang-Kante)
+ *   2. Randschicht aus warmem Stein (etwas breiter → kleine Überhang-Kante)
  *   3. Erdschicht
  *   4. Steinschicht mit herausstehenden Steinbrocken
  *   5. Sich nach unten verjüngender Felssockel
@@ -16,17 +16,17 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-export const TILE = 1;            // Kantenlänge eines Gebiets in 3D-Einheiten
-const TILE_GAP = 0.06;            // Fugenbreite zwischen den Kacheln
-const TILE_HEIGHT = 0.12;
+import { TILE, TILE_GAP, TILE_HEIGHT, TILE_TOP, tileCenter } from './layout3d.js';
+import { mulberry32 } from '../game/rng.js';
+
+export { TILE };
 
 // Farbpalette (warmer Miniatur-Look)
 const COLORS = {
-  grassTop: [0x8fb35a, 0x9cbc62, 0x86ab55, 0xa5bf6a], // leicht variierende Wiesen
-  grassLayer: 0x5f7d3b,
-  soil: 0x926a4c,
-  soilDark: 0x7d5538,
-  stone: 0xb0a08a,
+  rim: 0x8a7458,       // Rand/Fugen unter den Feldern (warmer Stein)
+  soil: 0xa9825b,
+  soilDark: 0x8f6c4b,
+  stone: 0xbfac92,
   stoneDark: 0x9c8c78,
   rock: 0xa39482,
 };
@@ -45,32 +45,42 @@ function standardMaterial(color, extra = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, ...extra });
 }
 
-/** Gebietskacheln als InstancedMesh (eine Zeichen-Operation für alle 49 Felder). */
-function createTiles(gridSize) {
+/** Feine Körnung (Sand/Pflaster-Look) als kleine, wiederholte Textur. */
+function createGrainTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, 128, 128);
+  const rng = mulberry32(77);
+  for (let i = 0; i < 900; i++) {
+    const v = 200 + Math.floor(rng() * 55);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(Math.floor(rng() * 128), Math.floor(rng() * 128), 2, 2);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Gebietskacheln als InstancedMesh (eine Zeichen-Operation für alle Felder).
+ * Instanz-Nummer = Feld-id (y * gridSize + x).
+ */
+function createTiles(gridSize, colors) {
   const size = TILE - TILE_GAP;
   const geo = new RoundedBoxGeometry(size, TILE_HEIGHT, size, 2, 0.035);
-  const mat = standardMaterial(0xffffff);
+  const mat = standardMaterial(0xffffff, { map: createGrainTexture() });
   const mesh = new THREE.InstancedMesh(geo, mat, gridSize * gridSize);
   mesh.name = 'tiles';
   mesh.receiveShadow = true;
 
-  const half = (gridSize * TILE) / 2;
   const m = new THREE.Matrix4();
-  const color = new THREE.Color();
-
-  for (let y = 0; y < gridSize; y++) {
-    for (let x = 0; x < gridSize; x++) {
-      const id = y * gridSize + x; // gleiche Nummerierung wie später in der Spiellogik
-      const px = -half + TILE / 2 + x * TILE;
-      const pz = -half + TILE / 2 + y * TILE;
-      m.makeTranslation(px, TILE_HEIGHT / 2 - 0.02, pz);
-      mesh.setMatrixAt(id, m);
-
-      const palette = COLORS.grassTop;
-      color.setHex(palette[Math.floor(hash2(x, y) * palette.length)]);
-      color.offsetHSL(0, 0, (hash2(y + 9, x + 3) - 0.5) * 0.04);
-      mesh.setColorAt(id, color);
-    }
+  for (let id = 0; id < gridSize * gridSize; id++) {
+    const c = tileCenter(id % gridSize, Math.floor(id / gridSize), gridSize);
+    m.makeTranslation(c.x, TILE_TOP - TILE_HEIGHT / 2, c.z);
+    mesh.setMatrixAt(id, m);
+    mesh.setColorAt(id, colors[id]);
   }
   mesh.instanceMatrix.needsUpdate = true;
   mesh.instanceColor.needsUpdate = true;
@@ -170,19 +180,19 @@ function createContactShadow(size) {
 /**
  * Baut das komplette Brett.
  * @param {number} gridSize Anzahl Gebiete pro Seite (aus CONFIG.gridSize)
- * @returns {{ group: THREE.Group, shadow: THREE.Mesh, tiles: THREE.InstancedMesh,
- *             size: number, update: (timeSec: number) => void }}
+ * @param {THREE.Color[]} tileColors Bodenfarbe je Feld-id
+ * @returns {{ group, shadow, tiles, size, setHighlight(id|null), update(timeSec) }}
  */
-export function createBoard(gridSize) {
+export function createBoard(gridSize, tileColors) {
   const size = gridSize * TILE;
   const group = new THREE.Group();
   group.name = 'board';
 
-  const tiles = createTiles(gridSize);
+  const tiles = createTiles(gridSize, tileColors);
   group.add(tiles);
 
   // Schichten: Breite, Höhe, Oberkante
-  group.add(createLayer(size + 0.4, 0.28, 0, COLORS.grassLayer, 0.1));
+  group.add(createLayer(size + 0.4, 0.28, 0, COLORS.rim, 0.1));
   group.add(createLayer(size + 0.25, 0.55, -0.28, COLORS.soil));
   group.add(createLayer(size + 0.2, 0.25, -0.83, COLORS.soilDark, 0.08));
   group.add(createLayer(size + 0.15, 0.7, -1.08, COLORS.stone));
@@ -195,6 +205,29 @@ export function createBoard(gridSize) {
 
   const baseShadowOpacity = 0.9;
 
+  // --- Hervorhebung eines Feldes (angehoben + heller) ---------------------
+  const _m = new THREE.Matrix4();
+  const _c = new THREE.Color();
+  let highlighted = null;
+
+  function placeTile(id, lift, bright) {
+    const c = tileCenter(id % gridSize, Math.floor(id / gridSize), gridSize);
+    _m.makeTranslation(c.x, TILE_TOP - TILE_HEIGHT / 2 + lift, c.z);
+    tiles.setMatrixAt(id, _m);
+    _c.copy(tileColors[id]);
+    if (bright) _c.offsetHSL(0, 0.05, 0.08);
+    tiles.setColorAt(id, _c);
+    tiles.instanceMatrix.needsUpdate = true;
+    tiles.instanceColor.needsUpdate = true;
+  }
+
+  /** Feld hervorheben (null = keine Hervorhebung). */
+  function setHighlight(id) {
+    if (highlighted !== null) placeTile(highlighted, 0, false);
+    highlighted = id;
+    if (id !== null) placeTile(id, 0.025, true);
+  }
+
   /** Sanftes Schweben + Schatten, der dabei leicht atmet. */
   function update(timeSec) {
     const bob = Math.sin(timeSec * 0.8) * 0.07;
@@ -204,5 +237,5 @@ export function createBoard(gridSize) {
     shadow.material.opacity = baseShadowOpacity - bob * 1.5;
   }
 
-  return { group, shadow, tiles, size, update };
+  return { group, shadow, tiles, size, setHighlight, update };
 }
