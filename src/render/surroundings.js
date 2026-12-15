@@ -119,9 +119,10 @@ function compassRose(ctx, x, y, r, inkCss) {
 }
 
 /** Kartusche (verzierter Schriftrahmen). */
-function cartouche(ctx, x, y, w, h, text, inkCss) {
+function cartouche(ctx, x, y, w, h, text, inkCss, flip) {
   ctx.save();
   ctx.translate(x, y);
+  if (flip) ctx.rotate(Math.PI); // Schrift für Spieler auf der Nordseite lesbar
   ctx.fillStyle = css(S.sail, 0.9);
   ctx.strokeStyle = inkCss;
   ctx.lineWidth = 3;
@@ -302,7 +303,7 @@ function rhumbLines(ctx, x, y, inkCss) {
 }
 
 /** Bemalte Umgebungstextur. */
-function paintGround() {
+function paintGround(flipText = false) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = RES;
   const ctx = canvas.getContext('2d');
@@ -388,7 +389,7 @@ function paintGround() {
     else if (o.type === 'ship') galleon(ctx, o.px, o.py, pxPerUnit * o.s, o.flip, ink(0.85));
     else if (o.type === 'anchor') anchor(ctx, o.px, o.py, pxPerUnit * o.s, ink(0.8));
     else if (o.type === 'scale') scaleBar(ctx, o.px, o.py, pxPerUnit * o.w, ink(0.85));
-    else if (o.type === 'cartouche') cartouche(ctx, o.px, o.py, pxPerUnit * o.w, pxPerUnit * 0.75, o.text, ink(0.85));
+    else if (o.type === 'cartouche') cartouche(ctx, o.px, o.py, pxPerUnit * o.w, pxPerUnit * 0.75, o.text, ink(0.85), flipText);
   }
 
   // Kartenrand: feiner Schatten nach außen + scharfe Tuschelinie genau auf der Kante
@@ -512,5 +513,16 @@ export function createSurroundings(scene) {
     mistTex.offset.set(t * S.cloudDrift, t * S.cloudDrift * 0.6);
   }
 
-  return { group, update, mapSize: BOARD_SIZE };
+  /** Schriftwinkel der Karte übernehmen: Kartusche ggf. um 180° gedreht neu malen. */
+  let flipped = false;
+  function setTextAngle(angle) {
+    const flip = Math.cos(angle) < 0;
+    if (flip === flipped) return;
+    flipped = flip;
+    ground.material.map.dispose();
+    ground.material.map = paintGround(flip);
+    ground.material.needsUpdate = true;
+  }
+
+  return { group, update, setTextAngle, mapSize: BOARD_SIZE };
 }

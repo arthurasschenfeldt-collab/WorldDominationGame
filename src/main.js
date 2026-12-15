@@ -3,6 +3,7 @@
  * Meilenstein 3: organische Gebietskarte, Besitzfarben, Nebel („?“), Forts mit
  * Schützen, reine Spiellogik (siehe tests.html). Noch keine echte Partie (M4).
  */
+import { labelAngleFor } from './render/mapLabels.js';
 import { CONFIG } from './game/config.js';
 import { CIVILIZATIONS, getCiv } from './game/civilizations.js';
 import { generateMap } from './game/mapgen.js';
@@ -18,7 +19,6 @@ import { createTileInfo } from './ui/tileInfo.js';
 import { createDevPanel } from './ui/devPanel.js';
 
 const HINT_VISIBLE_MS = 7000;
-const THREE_DEG = 180 / Math.PI; // Radiant → Grad
 const VIEWERS = [...CIVILIZATIONS.map((c) => c.id), null]; // null = alles sehen
 
 /** Neues Spiel: Startzustand, Forts automatisch gesetzt, Schlaf-Demo aktiv. */
@@ -55,7 +55,7 @@ function start() {
     window.showGameError?.('3D-Grafik (WebGL) konnte nicht gestartet werden: ' + err.message);
     return;
   }
-  const { renderer, scene, board, painter, markers, decorations, update: updateScene } = view;
+  const { renderer, scene, board, painter, markers, decorations, capitalWalls, update: updateScene } = view;
   const rig = createCameraRig(canvas, board.size);
 
   let viewer = 'rome';
@@ -67,6 +67,7 @@ function start() {
   const devPanel = createDevPanel(hud, {
     onCycleViewer() {
       viewer = VIEWERS[(VIEWERS.indexOf(viewer) + 1) % VIEWERS.length];
+      if (viewer) applyPerspective(viewer); // Testhilfe: Perspektive der gewählten Zivilisation
       setState(state);
     },
     onTestRound() {
@@ -79,6 +80,8 @@ function start() {
         + `${count('conquer')} Eroberungen`;
       const out = events.filter((e) => e.type === 'eliminated').map((e) => getCiv(e.player).name);
       if (out.length) lastRoundText += ` · ausgeschieden: ${out.join(', ')}`;
+      // Angriffe auf gehaltene Hauptstädte: Mauer erbebt
+      events.filter((e) => e.type === 'battle' && e.walls > 0).forEach((e) => capitalWalls.onAttack(e.to));
       if (next.winner) lastRoundText += ` · 🏆 ${getCiv(next.winner).name} gewinnt!`;
       setState(next);
     },
@@ -111,6 +114,7 @@ function start() {
       paintedOwners = key;
     }
     markers.sync(state, visibleTroopIds(state, viewer));
+    capitalWalls.sync(state);
     refreshUi();
   }
 
@@ -152,7 +156,14 @@ function start() {
   window.visualViewport?.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 250));
   resize();
-  rig.resetView();
+  /** Feste Perspektive einer Zivilisation: Kamera + lesbar gedrehte Namen. */
+  function applyPerspective(civ) {
+    rig.setCivilization(civ);
+    const angle = labelAngleFor(rig.getAzimuth());
+    painter.setLabelAngle(angle);
+    view.surroundings.setTextAngle(angle);
+  }
+  applyPerspective(viewer); // feste Perspektive der gespielten Zivilisation (eigene Hauptstadt vorne)
 
   // --- Mobile Safari: Seiten-Zoom per Geste zusätzlich unterbinden ----------
   for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
@@ -162,8 +173,7 @@ function start() {
 
   // --- HUD ------------------------------------------------------------------
   document.getElementById('btn-reset-view')?.addEventListener('click', () => rig.resetView());
-  document.getElementById('btn-compass')?.addEventListener('click', () => rig.resetNorth());
-  const compassRose = document.getElementById('compass-rose');
+
   const hint = document.getElementById('hud-hint');
   setTimeout(() => hint?.classList.add('is-hidden'), HINT_VISIBLE_MS);
 
@@ -176,8 +186,6 @@ function start() {
     lastT = t;
     updateScene(t);
     rig.update(dt);
-    // Kompass-Rose dreht mit der Kamera (Norden zeigt immer zur Karten-Nordkante)
-    compassRose?.setAttribute('transform', `rotate(${THREE_DEG * rig.getAzimuth()} 20 20)`);
     renderer.render(scene, rig.camera);
   });
 
@@ -186,7 +194,8 @@ function start() {
     getState: () => state, select, getSelected: () => selectedId,
     getViewer: () => viewer, idAt: painter.idAt, getAzimuth: () => rig.getAzimuth(),
     getCamera: () => rig.camera.position.toArray().map((n) => Math.round(n * 1000) / 1000),
-    getPolar: () => rig.getPolar(),
+    getPolar: () => rig.getPolar(), getDistance: () => rig.getDistance(), getLimits: () => rig.getLimits(),
+    setState, wallAttack: (id) => capitalWalls.onAttack(id),
   };
   window.__gameStarted = true; // Signal an den Fehler-Banner-Wächter
 }

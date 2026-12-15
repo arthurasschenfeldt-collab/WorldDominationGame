@@ -7,7 +7,7 @@ Für die Offline-PWA (Meilenstein 7) werden die Dateien hier abgelegt:
 
 ```
 vendor/three/build/three.module.js
-vendor/three/examples/jsm/...   (nur die benötigten Addons, z. B. controls/MapControls.js)
+vendor/three/examples/jsm/...   (nur die benötigten Addons, z. B. geometries/RoundedBoxGeometry.js)
 ```
 
 Danach müssen nur die zwei Einträge der Import-Map in `index.html` umgestellt werden:

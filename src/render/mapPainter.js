@@ -251,17 +251,32 @@ export function createMapPainter(gen, mapData, resolution, terrain) {
     // Gebietsnamen in Kursivschrift mit hellem Rand (wie handgezeichnet)
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    // Schrift zur Blickrichtung der gespielten Zivilisation gedreht (setLabelAngle)
     for (const l of labels) {
+      ctx.save();
+      ctx.translate(l.x, l.y);
+      ctx.rotate(labelAngle);
       ctx.font = `${l.capital ? 'bold ' : 'italic '}${l.size}px Georgia, "Times New Roman", serif`;
       const text = l.text;
       ctx.lineWidth = 3.5;
       ctx.strokeStyle = 'rgba(242, 228, 194, 0.85)';
-      ctx.strokeText(text, l.x, l.y);
+      ctx.strokeText(text, 0, 0);
       ctx.fillStyle = 'rgba(48, 32, 20, 0.88)';
-      ctx.fillText(text, l.x, l.y);
-      if (l.capital) drawCrown(ctx, l.x - ctx.measureText(text).width / 2 - l.size * 0.75, l.y, l.size * 0.45);
+      ctx.fillText(text, 0, 0);
+      if (l.capital) drawCrown(ctx, -ctx.measureText(text).width / 2 - l.size * 0.75, 0, l.size * 0.45);
+      ctx.restore();
     }
     texture.needsUpdate = true;
+    lastOwners = owners;
+  }
+
+  let labelAngle = Math.PI / 4;
+  let lastOwners = null;
+  /** Schriftwinkel setzen (aus labelAngleFor) und die Karte ggf. neu malen. */
+  function setLabelAngle(angle) {
+    if (angle === labelAngle) return;
+    labelAngle = angle;
+    if (lastOwners) paint(lastOwners);
   }
 
   // --- 4) Leucht-Maske für das ausgewählte Gebiet -------------------------------------
@@ -298,5 +313,5 @@ export function createMapPainter(gen, mapData, resolution, terrain) {
   }
 
   setSelected(null);
-  return { texture, glowTexture, paint, setSelected, idAt };
+  return { texture, glowTexture, paint, setLabelAngle, setSelected, idAt };
 }

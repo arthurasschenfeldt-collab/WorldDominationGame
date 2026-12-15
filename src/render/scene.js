@@ -9,6 +9,7 @@ import { createBoard } from './board.js';
 import { CONFIG } from '../game/config.js';
 import { createMapPainter } from './mapPainter.js';
 import { createDecorations } from './decorations.js';
+import { createCapitalWalls } from './capitalWalls.js';
 import { createMonuments } from './monuments.js';
 import { createMarkers } from './markers.js';
 import { createTerrain } from './terrain.js';
@@ -76,6 +77,8 @@ export function createScene(canvas, gen, mapData) {
 
   const decorations = createDecorations(gen, mapData, terrain);
   board.group.add(decorations.group);
+  const capitalWalls = createCapitalWalls(gen, mapData); // animierte Mauer mit 20 Wächtern
+  board.group.add(capitalWalls.group);
   const monuments = createMonuments(mapData);
   board.group.add(monuments.group);
   const markers = createMarkers(mapData, monuments.capitalTop, terrain);
@@ -89,7 +92,8 @@ export function createScene(canvas, gen, mapData) {
     monuments.update(timeSec);
     markers.update(timeSec);
     surroundings.update(timeSec);
+    capitalWalls.update(timeSec);
   }
 
-  return { renderer, scene, board, painter, markers, decorations, update };
+  return { renderer, scene, board, painter, markers, decorations, capitalWalls, surroundings, update };
 }

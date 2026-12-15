@@ -2,10 +2,10 @@
  * Hauptstädte als detaillierte Miniatur-Städte (rein optisch).
  *
  * Um das Wahrzeichen (monuments.js) im Zentrum entstehen:
- *   - 4 Häuserringe mit abgestuften Höhen (innen höher, außen niedriger), Eingänge nach außen,
+ *   - 3 Häuserringe (innerhalb der Mauer aus capitalWalls.js) mit abgestuften Höhen (innen höher, außen niedriger), Eingänge nach außen,
  *   - 4 gepflasterte Hauptstraßen vom Zentrum zu den Stadttoren (Gassen bleiben frei),
  *   - typische Extras (Plätze, Tempel, Türme, Felsterrassen, Palmen, Pinien),
- *   - eine Stadtmauer mit runden Türmen und Toren (nur im Hauptstadt-Gebiet),
+ *   - (die animierte Stadtmauer mit 20 Soldaten kommt aus capitalWalls.js),
  *   - Ägypten: Hafenstege mit Booten am Nil.
  * Alles landet in derselben PropLayer wie die übrige Deko (InstancedMesh).
  * Gebäude und Mauern merken sich ihr Gebiet → Tönung in Besitzfarbe.
@@ -26,7 +26,7 @@ const STYLE = {
   babylon: { houses: ['houseBrick', 'houseBrick', 'houseBrick', 'brickTower'], trees: ['palm', 'bush'],
     extras: ['brickTower'] },
 };
-const RINGS = [[0.33, 10], [0.43, 13], [0.53, 16], [0.63, 19]]; // Radius (3D-Einheiten), Anzahl
+const RINGS = [[0.31, 10], [0.38, 12], [0.45, 14]]; // Radius (3D-Einheiten), Anzahl
 const STREET_HALF_WIDTH = 0.17;                                  // halbe Straßenbreite (Winkel, rad)
 
 /**
@@ -102,21 +102,7 @@ export function addCities(props, gen, mapData) {
       }
     });
 
-    // --- Stadtmauer mit Türmen und Toren --------------------------------------------
-    const wallR = 0.74 * W;
-    const segs = 32;
-    for (let k = 0; k < segs; k++) {
-      const a = (k / segs) * Math.PI * 2;
-      const u = cu + Math.cos(a) * wallR;
-      const v = cv + Math.sin(a) * wallR;
-      if (!inside(u, v, 0.012)) continue;
-      const p = uvToLocal(u, v);
-      const gate = onStreet(a);
-      const nextGate = onStreet(a + (Math.PI * 2) / segs) || onStreet(a - (Math.PI * 2) / segs);
-      if (gate) continue;                                   // Tor-Öffnung
-      if (nextGate || k % 5 === 0) props.add('wallTower', p.x, TILE_TOP, p.z, { s: nextGate ? 1.2 : 1, territory: cap.id });
-      else props.add('wallSegment', p.x, TILE_TOP, p.z, { ry: -a + Math.PI / 2, s: 1.45, territory: cap.id });
-    }
+    // Die Stadtmauer mit den 20 Mauer-Soldaten baut capitalWalls.js (animiert).
 
     // --- Ägypten: Hafen am Nil --------------------------------------------------------
     if (civ === 'egypt') {

@@ -9,9 +9,11 @@
  */
 import * as THREE from 'three';
 import { localToUv, TILE_TOP } from '../render/layout3d.js';
+import { CONFIG } from '../game/config.js';
 
-const TAP_MOVE_PX = 12;
-const TAP_MAX_MS = 550;
+// Schwellen aus config.js (view.touch): Tap ↔ Ziehen
+const TAP_MOVE_PX = CONFIG.view.touch.tapMovePx;
+const TAP_MAX_MS = CONFIG.view.touch.tapMaxMs;
 
 /**
  * @param {HTMLCanvasElement} canvas

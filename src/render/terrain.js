@@ -12,7 +12,7 @@
  */
 import { mulberry32 } from '../game/rng.js';
 import { waterDepth } from './water.js';
-import { mapLabels } from './mapLabels.js';
+import { mapLabels, labelDistance } from './mapLabels.js';
 
 const GRID = 256;             // Auflösung des Höhenrasters
 const MAX_HEIGHT = 0.5;
@@ -100,9 +100,7 @@ export function createTerrain(gen, mapData) {
       if (d < a.r * 1.8) flat = Math.min(flat, smooth(a.r * 0.6, a.r * 1.8, d));
     }
     for (const l of labels) {
-      const dx = Math.max(0, Math.abs(u - l.u) - l.halfW);
-      const dy = Math.max(0, Math.abs(v - l.v) - l.halfH);
-      const d = Math.hypot(dx, dy);
+      const d = labelDistance(l, u, v);
       if (d < 0.05) flat = Math.min(flat, smooth(0.005, 0.05, d));
     }
     flat *= smooth(-0.005, 0.05, -waterDepth(u, v));

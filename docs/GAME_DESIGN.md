@@ -133,7 +133,7 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 
 - **Fort (präzisiert im Upgrade nach M3):** feste **Grundstärke 15** (`fortBaseStrength`). Sie wirkt wie Mauer-Verteidiger: Im Kampf fällt sie zuerst, danach kämpfen die beweglichen Truppen des Gebiets. Nach jedem Kampf erholt sie sich vollständig. Sie zieht nie. Ein Fort mit 0 beweglichen Truppen muss also trotzdem gegen 15 erobert werden.
 - Wer ein Fort erobert, übernimmt es samt Grundstärke. Seine überlebenden Angreifer sind normale, bewegliche Truppen.
-- **Hauptstadt:** großer Verteidigungsbonus (`capitalDefenseBonus` = 25) in Form von **„Mauer-Verteidigern“**. Sie fallen im Kampf zuerst, danach kämpfen die echten Truppen. Vor jedem neuen Kampf erholen sie sich vollständig. Eine Hauptstadt mit 0 Truppen muss deshalb trotzdem erobert werden.
+- **Hauptstadt:** *(geändert im 7. Upgrade)* feste **Stadtmauer mit 20 Soldaten** (`capitalWallStrength` = 20) in Form von **„Mauer-Verteidigern“**. Sie fallen im Kampf zuerst, danach kämpfen die echten Truppen. Vor jedem neuen Kampf erholen sie sich vollständig. Eine Hauptstadt mit 0 Truppen muss deshalb trotzdem erobert werden.
 
 ---
 
@@ -152,7 +152,7 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 |---|---|---|---|
 | A1 | **Fort-Platzierung** | Phase `setup` vor Runde 1. Forts nur auf eigene Gebiete, nicht auf die Hauptstadt, höchstens 1 pro Gebiet. KI und (in M3) alle Spieler setzen automatisch an die Front. | Sollen Forts auch später (z. B. per Ereignis) gebaut werden können? |
 | A2 | **Fort bei Eroberung** | Das Fort bleibt stehen und gehört danach dem Eroberer, inklusive der Grundstärke 15. Die überlebenden Angreifer sind bewegliche Truppen. | Alternativ: Das Fort wird bei Eroberung zerstört. |
-| A3 | **Fort-Stärke 15** | *(geändert im Upgrade)* Die 15 sind eine **feste Grundstärke** wie die Mauer-Verteidiger der Hauptstadt (25): Sie fällt im Kampf zuerst, erholt sich danach und zieht nie. Alle Truppen darüber hinaus sind beweglich. | Soll die Grundstärke später durch Ereignisse schwanken können? |
+| A3 | **Fort-Stärke 15** | *(geändert im Upgrade)* Die 15 sind eine **feste Grundstärke** wie die Mauer-Verteidiger der Hauptstadt (20): Sie fällt im Kampf zuerst, erholt sich danach und zieht nie. Alle Truppen darüber hinaus sind beweglich. | Soll die Grundstärke später durch Ereignisse schwanken können? |
 | A4 | **Runde zurücksetzen** | Vor „Fertig“ darf der Spieler **alle** Befehle dieser Runde auf einmal zurücksetzen (Button „Runde zurücksetzen“). Einzelne Befehle bleiben unwiderruflich. Die `orderSeq` neuer Befehle richtet sich nach ihrem neuen Zeitpunkt. | Soll das in Multiplayer erlaubt bleiben? |
 | A5 | **Zeitpunkte der KI-Befehle** | Die KIs berechnen ihre Befehle sofort, bekommen aber **simulierte Klickzeitpunkte** über die 30 s verteilt (per PRNG, je nach Persönlichkeit: Aggressiv eher früh, Vorsichtig eher spät). Sonst wäre die KI immer „schneller“. | – |
 | A6 | **Truppenproduktion** | *(geändert in M3)* Am **Ende** jeder Runde: Hauptstadt +2, große Gebiete +2, sonst +1. Forts produzieren wie ihr Gebiet; diese Truppen sind beweglich („+X“). | Werte nach Testspielen anpassen. |
@@ -173,19 +173,22 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 | A21 | **Ruhende Truppen bei Ausführung** | Werden mehr Truppen befohlen als bewegbar sind (z. B. weil Ankömmlinge ruhen), zieht nur der bewegbare Teil. Bei 0 verfällt der Befehl. | – |
 | A22 | **Wasser** | Nil, Euphrat und die Ägäis-Bucht sind nur Optik. Sie blockieren keine Züge. | Später echte Flüsse/Küsten mit Effekt? |
 | A24 | **Gelände (Hügel/Berge)** | Rein optisch, ohne Spieleffekt. Das Relief wird je Symmetrie-Klasse gewählt (gespiegelte Gebiete sehen gleich aus). Um Helme, Forts, Hauptstädte, Wasser und den Kartenrand bleibt es flach. | Sollen Berge später Verteidigungsboni geben? |
-| A25 | **Hauptstädte als Städte** | Das Wahrzeichen steht etwas kleiner im Zentrum, darum Häuserringe, Stadtmauer mit Türmen und landestypische Extras (Ägypten zusätzlich Hafenstege am Nil). Rein optisch. | – |
+| A25 | **Hauptstädte als Städte** | Das Wahrzeichen steht etwas kleiner im Zentrum, darum Häuserringe, Stadtmauer mit Türmen und 20 Wächtern (siehe A40) und landestypische Extras (Ägypten zusätzlich Hafenstege am Nil). Rein optisch. | – |
 | A26 | **Umgebung** | *(ersetzt im 5. Upgrade)* Statt Wolken-Horizont liegt rund um die Karte „unerkundetes Land“ (siehe A35). | – |
-| A27 | **Kamera 360°** | *(geändert im 4. Upgrade)* Freie Drehung um die Hochachse ohne Grenze. Die **Neigung ist fest** (`view.camera.fixedPolar`, schräge Brettspiel-Sicht ≈ 50°), damit nichts kippt. Der Kompass-Knopf dreht nur die Ausrichtung zurück, ⟲ stellt die ganze Startansicht wieder her. | – |
+| A27 | **Feste Zivilisations-Perspektive** | *(geändert im 7. Upgrade)* Es gibt **keine Drehung und kein Kippen** mehr (weder Touch noch Maus). Jede Zivilisation hat eine eigene feste Blickrichtung (`view.camera.civAzimuthDeg`): Die eigene Ecke mit der Hauptstadt liegt vorne, der Blick geht schräg über die Karte zu den Gegnern. Die Neigung ist fest (`fixedPolar`). Die Perspektive gilt die ganze Partie. Die Gebietsnamen und die Kartusche werden passend gedreht, damit sie lesbar sind. Der Knopf unten rechts zentriert die Startansicht. | Sollen Spieler später zwischen zwei Blickwinkeln wählen dürfen? |
 | A28 | **Besitzfarbe an Miniaturen** | Gebäude, Stadtmauern und Hafenstege werden in der Besitzfarbe ihres Gebiets getönt und ändern sich bei Eroberung mit. Bäume, Felsen und Gelände bleiben natürlich. | – |
 | A29 | **Wächter auf Forts** | Statt eines Schützen steht ein gerüsteter Wächter mit Speer, Schild und Helm im Stil des Besitzers auf dem Turm. Neutral trägt er graue Eisenrüstung. Rein optisch, die Fort-Regel (15 + X) bleibt unverändert. | – |
 | A30 | **Gebietsnamen auf der Karte** | Namen stehen in Kursivschrift unter dem Anker jedes Gebiets, Hauptstädte fett in Großbuchstaben. | – |
 | A31 | **Lesbarkeits-Regel für Details** | Deko (Bäume, Büsche, Felsen, Weiler, Ufer-Schilf, Brücken) steht nur auf freien Flächen. Sie hält Abstand zu Gebietsnamen, Grenzen (≥ 2 Rasterzellen), Ankern mit Helm, Fort und Zahlen, Hauptstädten und Wasser. Unter Namen bleibt das Gelände flach. Stadthäuser meiden den Stadtnamen. | – |
-| A32 | **Kamera-Gefühl** | Verschieben und Drehen mit Trägheit (Damping), Zwei-Finger-Drehung mit weichem Nachlauf, geglätteter Zoom. Beim Wechsel 1 ↔ 2 Finger wird der Bezugspunkt neu gesetzt, damit nichts springt. Alle Werte stehen in `config.js` unter `view.camera`. | Feintuning nach Tests auf echten Geräten |
+| A32 | **Kamera-Gefühl** | *(geändert im 7. Upgrade)* 1 Finger schiebt die Karte (der gegriffene Punkt bleibt unter dem Finger, kurzes Nachgleiten `panInertia`). 2 Finger zoomen (Pinch, geglättet `zoomSmoothing`), der Punkt zwischen den Fingern bleibt dabei liegen. Beim Wechsel 1 ↔ 2 Finger werden Griffpunkt und Fingerabstand neu gesetzt → kein Springen. Zoom hart begrenzt auf `minCameraDistance` … `maxCameraDistance` (zusätzlich höchstens `maxZoomOut` × „ganzes Brett passt“). Der Blickpunkt bleibt über der Karte (+ `panMargin`). | Feintuning nach Tests auf echten Geräten |
 | A33 | **Wolken-Abstand** | *(entfällt im 5. Upgrade)* Die schwebenden Wolken wurden durch das unerkundete Land ersetzt. Dessen Nebelschwaden liegen nie höher als die Kartenoberfläche und sind über der Karte ausgeblendet. | – |
 | A34 | **Besitzfarben** | Kräftige, eindeutige Farben in `view.colors`: Rom Kaiserrot, Ägypten Safrangelb, Griechenland Königsblau, Babylon Smaragdgrün. Gebietsflächen bestehen zu 78 % aus der Besitzfarbe, neutrale Gebiete sind helles Pergament mit grauer Kante. | – |
 | A35 | **Unerkundetes Land** | *(überarbeitet im 6. Upgrade)* Die Karte endet bündig ohne Rahmen. Rundherum liegt auf gleicher Höhe eine große Fläche im Stil historischer Seekarten. Grundton warmes Dunkelbraun/Sepia mit feinem Wabenraster und zarten Skizzen (Berge, Wälder, Hügel, Wellen). Kartenschmuck: Windrosen mit Goldspitzen, Kurslinien, Segelschiffe, Anker, Maßstab, Kartusche „Terra incognita“. Am Kartenrand nur eine scharfe Tuschelinie und ein weicher, formtreuer Schatten. Ferndunst und dezente Nebelschwaden. Farben, Dichte und Positionen in `view.surroundings`. Rein optisch. | Soll das unerkundete Land später echte Karte werden (größere Welt)? |
-| A36 | **Vor/Zurück** | Zwei Finger gemeinsam nach oben fahren den Blick nach vorne in die Karte, nach unten zurück (weich, `view.camera.forwardSpeed`). Der Blickpunkt bleibt höchstens `panMargin` (0,15) über dem Kartenrand. 1 Finger verschiebt weiterhin frei. | – |
+| A36 | **Vor/Zurück** | *(entfällt im 7. Upgrade)* Vor/Zurück geht jetzt einfach mit 1 Finger (Schieben). | – |
 | A37 | **Kartensymbole** | Hauptstadtnamen tragen eine kleine goldene Krone. Die Info-Karte zeigt je Zeile ein feines Linien-Symbol (Schild, Helm, Mond, Ähre, Krone, Turm, Pfeil, Fahne, Verbindungen). Alle Symbole liegen auf freien Flächen (Namensfläche inkl. Krone wird freigehalten). | – |
+| A38 | **Tippen vs. Schieben** | Ein Tippen ist 1 Finger, höchstens `view.touch.tapMovePx` (12 px) Bewegung und höchstens `tapMaxMs` (550 ms). Alles andere ist Schieben/Zoomen und wählt nichts aus. | – |
+| A39 | **Hauptstadt-Mauer 20** | Die feste Befestigung der Hauptstadt sind **20 Mauer-Soldaten** (`capitalWallStrength`). Sie fallen im Kampf zuerst und erholen sich nach jedem Kampf vollständig (wie bisher, nur 20 statt 25). | – |
+| A40 | **Mauer in 3D** | Um jede Hauptstadt steht ein Mauerring mit Türmen und genau **20 Wächtern** in Besitzfarbe (`view.capitalWall`). Animationen: Aufbau beim Spielstart, Beben bei einem Angriff, Einsturz bei Eroberung (Wächter verschwinden). Die Mauer steht nur im Hauptstadt-Gebiet, nie auf Namen, Wasser oder außerhalb der Karte; sie ist niedrig, damit Plaketten frei bleiben. Wird die Stadt zurückerobert, baut sich die Mauer neu auf (rein optisch, die Kampfregel bleibt A39). | – |
 | A23 | **Kartenform** | Feste Karte (gleicher `mapSeed`), spiegelsymmetrisch für Fairness. Größere Base-Gebiete in den Ecken, neutrale Mitte mit großem Zentrum („Rabenkamm“). | Soll es später mehrere Karten zur Auswahl geben? |
 
 ---
@@ -211,6 +214,13 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
   - Jedes Monument trägt eine wehende Flagge in der Erkennungsfarbe.
 - **Fort:** grauer, fein gemauerter Wehrturm auf einer achteckigen Bastion mit Zinnen, Gesimsbändern und Schießscharten. Oben steht ein **Schütze** in Besitzfarbe, darüber `15` oder `15+X` (im Nebel „?“). Auf einem Fort gibt es **keinen Helm**.
 - **Um den Anker bleibt Platz frei** von Deko, damit Fort, Helm und Monument immer gut sichtbar sind.
+
+### Feste Perspektive & Hauptstadt-Mauer (7. Upgrade nach M3)
+
+- **Keine Drehung, kein Kippen:** Kompass- und Dreh-Knöpfe sind entfernt. Jede Zivilisation blickt aus ihrer eigenen Ecke über die Karte (A27).
+- **Steuerung:** 1 Finger schiebt, 2 Finger zoomen mit festen Grenzen, kurzes Tippen wählt aus (A32, A38).
+- **Lesbare Namen:** Gebietsnamen und Kartusche drehen sich zur Blickrichtung der Zivilisation.
+- **Hauptstadt-Mauer:** 20 Soldaten in Regel, Config und 3D, mit Aufbau-, Beben- und Einsturz-Animation (A39, A40).
 
 ### Dunkelbraunes Umfeld & historischer Kartenschmuck (6. Upgrade nach M3)
 

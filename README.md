@@ -11,18 +11,18 @@ Meilenstein 3: organische Gebietskarte (45 Gebiete) im Stil einer historischen L
 vier Zivilisationen mit je 7 Start-Gebieten, kräftige Besitzfarben, verborgene Truppenzahlen auf fernen Gebieten (Nebel),
 Forts als graue Wehrtürme mit Schützen („15+X“) und die komplette Spiellogik.
 Historischer Brettspiel-Look: Pergament-Karte mit Höhenlinien und Gebietsnamen, umgeben von „unerkundetem Land“
-im Stil alter Strategiekarten, realistische Helme und gerüstete Turmwächter, freie 360°-Drehung mit Kompass.
+im Stil alter Strategiekarten, realistische Helme und gerüstete Turmwächter, feste Perspektive je Zivilisation und Hauptstädte mit animierter Mauer (20 Soldaten).
 Über den Regler-Knopf oben rechts lassen sich Testrunden ausführen.
 
 **Regel-Tests:** https://arthurasschenfeldt-collab.github.io/WorldDominationGame/tests.html
 Spielregeln und Roadmap: [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md).
 
 ## Bedienung
-- **1 Finger:** Brett verschieben
-- **2 Finger:** zoomen, frei um 360° drehen (auch wie ein Drehregler) und gemeinsam hoch/runter schieben = nach vorne/hinten fahren
-- **🧭 unten rechts:** sanft nach Norden ausrichten
+- **1 Finger:** Karte verschieben
+- **2 Finger:** zoomen (mit festen Grenzen)
 - **Tippen:** Gebiet auswählen (Info-Karte unten links)
-- **⟲ unten rechts:** Ansicht zurücksetzen
+- **Fadenkreuz unten rechts:** Ansicht zentrieren
+- Die Karte dreht und kippt nicht: Jede Zivilisation blickt aus ihrer eigenen Ecke über die Karte.
 - **Regler-Knopf oben rechts:** Vorschau-Panel (Ansicht wechseln, Testrunde, Schlafsymbol, Truppen)
 
 ## Technik

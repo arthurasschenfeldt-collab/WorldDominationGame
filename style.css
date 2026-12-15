@@ -116,15 +116,6 @@ body {
   bottom: calc(var(--safe-bottom) + 14px);
 }
 
-#btn-compass {
-  right: calc(var(--safe-right) + 72px);
-  bottom: calc(var(--safe-bottom) + 14px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-}
-
 #btn-dev {
   top: calc(var(--safe-top) + 12px);
   right: calc(var(--safe-right) + 14px);

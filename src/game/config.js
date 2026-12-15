@@ -29,7 +29,7 @@ export const CONFIG = Object.freeze({
   // --- Befestigungen -----------------------------------------------------
   fortsPerPlayer: 2,         // jeder Spieler platziert 2 Forts
   fortBaseStrength: 15,      // feste Grund-Verteidigung eines Forts (statisch, erholt sich nach jedem Kampf)
-  capitalDefenseBonus: 25,   // (Annahme) Hauptstadt = 25 Mauer-Verteidiger je Kampf
+  capitalWallStrength: 20,   // Hauptstadt-Mauer: 20 Soldaten Befestigung je Kampf (statisch, erholt sich)
 
   // --- Kampf -------------------------------------------------------------
   // Verteidiger verliert eine Truppe mit Chance A^k / (A^k + V^k)
@@ -48,22 +48,34 @@ export const CONFIG = Object.freeze({
   view: Object.freeze({
     camera: Object.freeze({
       fov: 40,               // Bildwinkel in Grad
-      fixedPolar: 0.88,      // feste Neigung: schräge Brettspiel-Sicht (≈ 50° von oben), kippt nie
-      startAzimuth: 0,       // Standard-Ausrichtung: Norden oben
-      minDistance: 2.6,      // nächster Zoom
-      maxZoomOut: 1.3,       // weitester Zoom = Faktor × „alles passt“
-      startZoom: 0.92,       // Start-Abstand = Faktor × „alles passt“
+      fixedPolar: 0.88,      // feste Neigung: schräge Brettspiel-Sicht (≈ 50° von oben) – unveränderlich
+      // Fester Blickwinkel je Zivilisation (Grad um die Hochachse): eigene Hauptstadt vorne,
+      // Blick schräg über das Brett auf die Gegner. Kein Drehen während der Partie.
+      civAzimuthDeg: Object.freeze({ rome: -135, egypt: 135, greece: -45, babylon: 45 }),
+      minCameraDistance: 3.2,   // nächster Zoom (nicht in Figuren/Boden hinein)
+      maxCameraDistance: 24,    // harte Obergrenze beim Rauszoomen (3D-Einheiten)
+      maxZoomOut: 1.15,      // zusätzlich: höchstens Faktor × „ganzes Brett passt“ (je Bildschirmform)
+      startZoom: 0.85,       // Start-Abstand = Faktor × „ganzes Brett passt“
+      startShiftToOwn: 0.7,   // Startblick um so viele Einheiten zur eigenen Seite verschoben (eigene Hauptstadt gut sichtbar)
       targetY: 0.55,         // Blickpunkt über der Karte → Brett liegt tiefer im Bild
-      boundingRadius: 5.2,   // Radius einer Kugel um Brett + Rahmen
-      damping: 0.09,         // Trägheit beim Verschieben/Drehen (kleiner = weicher)
-      rotateSpeed: 0.55,
-      panSpeed: 0.95,
-      zoomSpeed: 0.9,
-      twistInertia: 0.86,    // Nachlauf der Zwei-Finger-Drehung je Bild (0 = sofort stopp)
-      forwardSpeed: 0.012,   // Vor/Zurück mit 2 Fingern hoch/runter (Einheiten je Bildschirmpixel)
-      panMargin: 0.15,       // Blickpunkt darf so weit (3D-Einheiten) über den Kartenrand hinaus
+      boundingRadius: 5.2,   // Radius einer Kugel um die Karte
+      panMargin: 0.3,        // Blickpunkt darf so weit (3D-Einheiten) über den Kartenrand hinaus
+      panInertia: 0.9,       // Nachgleiten nach dem Loslassen je Bild (0 = sofort stopp)
       zoomSmoothing: 0.72,   // Glättung des Zooms je Bild (0 = sofort, näher an 1 = weicher)
-      resetSpeed: 5,         // Tempo der Rückdrehung nach Norden (Kompass)
+      wheelZoomStep: 0.0015, // Mausrad-Zoom je Rad-Einheit (nur Desktop)
+    }),
+    // Touch: Unterscheidung kurzer Tap ↔ Ziehen
+    touch: Object.freeze({
+      tapMovePx: 12,         // bis zu so vielen Pixeln Bewegung gilt eine Berührung noch als Tap
+      tapMaxMs: 550,         // längere Berührungen sind kein Tap
+    }),
+    // Hauptstadt-Mauer (Darstellung): 20 Soldaten auf einem Mauerring um die Stadt
+    capitalWall: Object.freeze({
+      radius: 0.52,          // Abstand des Mauerrings vom Stadtzentrum (3D-Einheiten)
+      segments: 30,          // Mauerstücke rundum (außerhalb des Hauptstadt-Gebiets entfallen sie)
+      buildSeconds: 2.2,     // Dauer der Aufbau-Animation beim Spielstart
+      shakeSeconds: 0.9,     // Erschütterung bei einem Angriff
+      fallSeconds: 1.6,      // Einsturz bei Eroberung
     }),
     light: Object.freeze({
       exposure: 1.0,

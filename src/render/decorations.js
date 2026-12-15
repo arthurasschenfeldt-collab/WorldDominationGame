@@ -78,7 +78,7 @@ export function createDecorations(gen, mapData, terrain) {
   };
   const isFree = (u, v) => Math.abs(u) < 0.97 && Math.abs(v) < 0.97
     && borderCells(u, v) >= 2
-    && !onLabel(labels, u, v)
+    && !onLabel(labels, u, v, 0.03) // großzügig: schräger Blick, hohe Modelle verdecken sonst Schrift
     && waterDepth(u, v) < -0.02
     && !capitals.has(gen.locate(u, v))
     && mapData.territories.every((t) => Math.hypot(t.anchor.u - u, t.anchor.v - v) >= FREE_ANCHOR);

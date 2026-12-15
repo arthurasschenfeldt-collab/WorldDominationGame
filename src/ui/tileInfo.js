@@ -83,7 +83,7 @@ export function createTileInfo(root, config, onClose) {
     }
     row('Produktion', `+${info.production} pro Runde`, 'production');
     if (info.capitalOf) {
-      row('Hauptstadt', `${getCiv(info.capitalOf).name} · +${config.capitalDefenseBonus} Mauer-Verteidiger`, 'capital');
+      row('Hauptstadt', `${getCiv(info.capitalOf).name} · Mauer mit ${config.capitalWallStrength} Soldaten`, 'capital');
     }
     if (t.fort) {
       row('Fort', `Grundstärke ${config.fortBaseStrength} (statisch, erholt sich nach jedem Kampf)`, 'fort');

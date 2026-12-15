@@ -34,8 +34,10 @@ style.css                Vollbild-Layout, Touch-Regeln, HUD, Panels, Fehler-Bann
 src/main.js              verbindet Config, Zustand, Szene, Kamera, Antippen, Panels, Render-Schleife
 
 src/game/                REINE Logik/Daten (kein Three.js, kein DOM, kein Math.random)
-  config.js              zentrale Spiel-/Balancing-Werte + view (Kamera inkl. fixedPolar, Licht, Himmel,
-                         Besitzfarben view.colors, Umgebung view.surroundings – nur Zahlen/Farben)
+  config.js              zentrale Spiel-/Balancing-Werte (u. a. capitalWallStrength 20, fortBaseStrength 15) + view
+                         (Kamera: fixedPolar, civAzimuthDeg je Zivilisation, min/maxCameraDistance; view.touch
+                         Tap-Schwellen; view.capitalWall Mauer-Animation; Licht, Himmel, Besitzfarben view.colors,
+                         Umgebung view.surroundings – nur Zahlen/Farben)
   rng.js                 mulberry32 + randInt
   civilizations.js       4 Zivilisationen (id, Name, feste Ecke, Hypetext)
   names.js               Gebietsnamen (Base historisch, Mitte erfunden)
@@ -56,10 +58,12 @@ src/render/              Three.js-Darstellung
   biomes.js              Landschaft je Gebiet (Base = Zivilisation, neutral → nächste Ecke)
   terrain.js             Höhenprofil (Hügel/Berge, flach um Anker/Hauptstadt/Wasser/Rand): heightAt, slopeAt, peaks
   water.js               Nil, Euphrat, Ägäis-Bucht (nur Optik), waterDepth(), riverPoint()
-  mapLabels.js           Gebietsnamen: Position/Größe/Freihaltefläche inkl. Krone bei Hauptstädten (mapLabels, onLabel)
+  mapLabels.js           Gebietsnamen: Position/Größe/Freihaltefläche inkl. Krone bei Hauptstädten (mapLabels, onLabel,
+                         labelDistance; Freihaltefläche = „X“ aus beiden Diagonalen), labelAngleFor(azimuth)
   mapPainter.js          malt die Karte als 1024²-Pergament-Textur (Flecken, gedeckte Besitzfarben, Grenzband,
                          Tuschelinien, Höhenlinien/Schraffur, Uferlinien, Gebietsnamen),
-                         paint(owners), setSelected(id) (Leucht-Maske), idAt(u,v)
+                         paint(owners), setLabelAngle(rad) (Namen zur Blickrichtung drehen), setSelected(id)
+                         (Leucht-Maske), idAt(u,v)
   geometryUtils.js       part()/mergeParts(): Grundformen → 1 Geometrie mit Vertex-Farben; bevelBox, lathe
   board.js               die Karte: Gelände-Mesh (200² Segmente, Textur, Auswahl über emissiveMap), endet bündig
                          (kein Rahmen, kein Schweben)
@@ -68,7 +72,9 @@ src/render/              Three.js-Darstellung
                          Kartusche), Tuschelinie + formtreuer Schatten am Kartenrand, Nebelschwaden, Ferndunst
   decorations.js         Deko je Gebiet auf Geländehöhe (Baumgruppen, Weiler, Gehöfte, Felsen, Bergwald), Boote;
                          gibt { group, recolor(owners, colors) } zurück
-  cities.js              Hauptstädte: 4 Häuserringe (abgestufte Höhen), Hauptstraßen, Mauer mit Toren/Türmen, Hafen
+  cities.js              Hauptstädte: 3 Häuserringe (abgestufte Höhen) innerhalb der Mauer, Hauptstraßen, Hafen
+  capitalWalls.js        animierte Hauptstadt-Mauer: Mauerring + Türme + genau 20 Wächter in Besitzfarbe (InstancedMesh);
+                         sync(state) (Aufbau bei Besitz, Einsturz bei Eroberung), onAttack(id) (Beben), update(t)
   props.js               feine Kleinmodelle (bevelBox/lathe) + grauer Wehrturm (FORT_TOP) + PropLayer
                          (merkt sich das Gebiet je Gebäude, recolor() tönt in Besitzfarbe)
   monuments.js           4 Wahrzeichen (verkleinert) am Hauptstadt-Anker + Flaggen, capitalTop
@@ -78,9 +84,10 @@ src/render/              Three.js-Darstellung
                          (Aufpoppen), Forts + Wächter mit geteilter Plakette „15 | +X“, Mond-Medaillon für Ruhe;
                          im Nebel KEINE Anzeige (kein „?“)
   scene.js               Renderer, Licht, Umgebungsspiegelung (RoomEnvironment), baut alles zusammen
-  camera.js              MapControls (Werte aus config.view.camera): FESTE Neigung, freie 360°-Drehung, Twist-Geste
-                         mit Nachlauf, 2-Finger-Vor/Zurück (moveForward), geglätteter Zoom, Zoom-/Pan-Grenzen,
-                         resetNorth(), getAzimuth(), getPolar()
+  camera.js              eigener Kamera-Regler (keine MapControls, Werte aus config.view.camera): FESTE Neigung und
+                         FESTE Blickrichtung je Zivilisation (setCivilization), KEINE Drehung/Kippung; 1 Finger
+                         schiebt (Griffpunkt bleibt unter dem Finger), 2 Finger zoomen (Pinch), Neu-Verankerung bei
+                         1↔2 Fingern, harte Zoom-/Pan-Grenzen im update(); resetView(), getDistance(), getLimits()
 
 src/ui/                  DOM-Oberfläche
   errorBanner.js         Fehler-Banner (klassisches Skript, kein Modul)
@@ -104,13 +111,18 @@ vendor/                  später: Three.js lokal für die Offline-PWA
 - **Lesbarkeit zuerst:** Neue Deko immer über `put()` in decorations.js platzieren (prüft `isFree`: Namen, Grenzen, Anker, Hauptstädte, Wasser). Namensflächen kommen aus `mapLabels.js`.
 - **Darstellungs-Werte** (Kamera, Licht, Himmel) stehen in `CONFIG.view` – dort anpassen, nicht im Render-Code.
 - **Höhen:** Alles, was auf der Karte steht, nutzt `TILE_TOP + terrain.heightAt(u, v)`. Gelände ist rein optisch.
-- **Fort-Regel:** `troops` sind immer bewegliche Truppen. Die feste Grundstärke kommt nur über `defenseOf()` (Hauptstadt 25, Fort 15) in den Kampf und steht nie in `troops`.
+- **Fort-Regel:** `troops` sind immer bewegliche Truppen. Die feste Grundstärke kommt nur über `defenseOf()` (Hauptstadt 20 = `capitalWallStrength`, Fort 15) in den Kampf und steht nie in `troops`.
 - **Performance:** Wiederkehrendes als InstancedMesh, Modelle mit `mergeParts` verschmelzen, Pixelratio ≤ 2, nur 1 schattenwerfendes Licht. Karten-Textur nur bei Besitzwechsel neu malen (~1 Mio. Pixel).
 - **Besitzwechsel:** main.js ruft `painter.paint(owners)` und `decorations.recolor(owners, CIV_COLORS)` gemeinsam auf.
-- **Kompass-Knopf** (`#btn-compass` in index.html): Die SVG-Rose wird jedes Bild um `rig.getAzimuth()` gedreht.
+- **Feste Perspektive:** Es gibt keine Drehung und kein Kippen. `main.applyPerspective(civ)` setzt Kamera
+  (`rig.setCivilization`), Namenswinkel (`painter.setLabelAngle`) und Kartusche (`surroundings.setTextAngle`) gemeinsam.
+  Neue Blickrichtungen nur über `view.camera.civAzimuthDeg` (immer diagonal: ±45°/±135°, sonst passen die
+  Namens-Freihalteflächen nicht).
+- **Hauptstadt-Mauer:** main.js ruft `capitalWalls.sync(state)` in `setState` und `capitalWalls.onAttack(id)` für
+  Kampf-Events mit `walls > 0`.
 - **HUD-Stil:** Pergament-Karten (`--parchment`, Messingrand `--brass`, Serifenschrift `--serif`) und runde Holz-Knöpfe (`--wood`) mit SVG-Linien-Icons – keine Emojis in Bedienelementen.
 - **Umgebung:** Alles in surroundings.js liegt außerhalb der Karte und nie höher als die Kartenoberfläche (TILE_TOP). Neuen Kartenschmuck als Eintrag in `view.surroundings.ornaments` anlegen (type: rose/ship/anchor/scale/cartouche). Nichts darf über den Kartenrand ragen; an der Kante gibt es keinen Rahmen und keinen hellen Saum, nur Tuschelinie + Schatten (`ctx.shadowBlur`).
-- `window.__game` (getState/select/getSelected/getViewer/idAt/getAzimuth/getCamera/getPolar) ist nur für Browser-Tests gedacht.
+- `window.__game` (getState/select/getSelected/getViewer/idAt/getAzimuth/getCamera/getPolar/getDistance/getLimits/setState/wallAttack) ist nur für Browser-Tests gedacht.
 - **Gesten testen:** Playwright + CDP `Input.dispatchTouchEvent` mit mehreren Touch-Punkten. Die Kameraposition je Schritt über `__game.getCamera()` aufzeichnen und auf Sprünge prüfen.
 
 ## Testen ohne Computer
@@ -176,6 +188,12 @@ vendor/                  später: Three.js lokal für die Offline-PWA
   - Rand wirklich bündig (Saum, Innenschatten und überstehender Schattenstreifen entfernt).
   - Steuerung geprüft.
   - 51 Tests.
+- **7. Upgrade (feste Perspektive, Zoom-Grenzen, Hauptstadt-Mauer 20) abgeschlossen:**
+  - Keine Drehung/Kippung mehr, Kompass- und Dreh-Knopf entfernt.
+  - Feste Blickrichtung je Zivilisation, Namen lesbar mitgedreht.
+  - 1 Finger schieben, 2 Finger zoomen mit min/maxCameraDistance, Tap-Schwelle in config.
+  - Hauptstadt-Befestigung 20 Soldaten (Logik, Config, Tests) + animierte 3D-Mauer mit 20 Wächtern.
+  - `tests.html` mit 53 Tests.
 
 ## Nächste Session: Meilenstein 4 – Spielbare Partie gegen 3 KIs
 1. **Spielstart:** Fort-Platzierung per Tippen (2 Forts, `canPlaceFort`/`placeFort`), KIs setzen mit `autoFortChoice`.

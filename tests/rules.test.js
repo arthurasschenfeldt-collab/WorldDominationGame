@@ -200,7 +200,7 @@ test('Hauptstadt mit 0 Truppen hat trotzdem Mauer-Verteidiger', () => {
   const { state, events } = resolveRound(s, [order('egypt', nb, cap, 3, 0)], 4, CONFIG);
   const battle = events.find((e) => e.type === 'battle');
   assert(battle, 'kein Kampf');
-  assertEqual(battle.walls, CONFIG.capitalDefenseBonus);
+  assertEqual(battle.walls, CONFIG.capitalWallStrength);
   assertEqual(state.territories[cap].owner, 'rome', '3 Truppen dürfen 25 Mauern nicht überwinden');
 });
 
@@ -242,6 +242,33 @@ test('Bewegliche Fort-Truppen greifen an, die Grundstärke bleibt zurück', () =
   assertEqual(state.territories[b].owner, 'rome');
   assertEqual(state.territories[a].troops, s.map.territories[a].production, 'nur Produktion bleibt im Fort');
   assertEqual(state.territories[a].fort, true);
+});
+
+test('Hauptstadt-Mauer hat 20 Soldaten und fällt im Kampf zuerst', () => {
+  assertEqual(CONFIG.capitalWallStrength, 20);
+  const s = planningState();
+  const cap = capitalOf(s, 'rome');
+  const nb = s.map.territories[cap].neighbors[0];
+  setT(s, cap, 'rome', 2);
+  setT(s, nb, 'egypt', 300);
+  const { state, events } = resolveRound(s, [order('egypt', nb, cap, 300, 0)], 12, CONFIG);
+  const battle = events.find((e) => e.type === 'battle');
+  assertEqual(battle.walls, 20);
+  assertEqual(battle.wallLosses, 20, 'alle 20 Mauer-Soldaten fallen vor den Truppen');
+  assertEqual(state.territories[cap].owner, 'egypt');
+});
+
+test('Hauptstadt-Mauer erholt sich nach einem abgewehrten Angriff', () => {
+  const s = planningState();
+  const cap = capitalOf(s, 'rome');
+  const [a, b] = s.map.territories[cap].neighbors;
+  setT(s, cap, 'rome', 0);
+  setT(s, a, 'egypt', 6);
+  setT(s, b, 'egypt', 6);
+  const { events } = resolveRound(s, [order('egypt', a, cap, 6, 0, 1), order('egypt', b, cap, 6, 100, 2)], 3, CONFIG);
+  const battles = events.filter((e) => e.type === 'battle');
+  assertEqual(battles.length, 2);
+  assertEqual(battles[1].walls, 20, 'zweiter Angriff trifft wieder auf volle 20');
 });
 
 test('Fällt die Hauptstadt: Ausscheiden, Übergabe an Hauptstadt/Forts, Rest neutral mit Truppen', () => {

@@ -115,7 +115,7 @@ export function getPlayer(state, playerId) {
 
 /**
  * Verteidigungsstärke eines Gebiets.
- *   walls  = feste Grundstärke (Hauptstadt des Besitzers: capitalDefenseBonus,
+ *   walls  = feste Grundstärke (Hauptstadt des Besitzers: capitalWallStrength = 20 Soldaten,
  *            Fort: fortBaseStrength) – statisch, fällt im Kampf zuerst, erholt sich danach
  *   troops = bewegliche Truppen
  * @returns {{ walls: number, troops: number, total: number }}
@@ -124,7 +124,7 @@ export function defenseOf(state, territoryId, config) {
   const t = state.territories[territoryId];
   const info = state.map.territories[territoryId];
   let walls = 0;
-  if (info.capitalOf && info.capitalOf === t.owner) walls = config.capitalDefenseBonus;
+  if (info.capitalOf && info.capitalOf === t.owner) walls = config.capitalWallStrength;
   else if (t.fort) walls = config.fortBaseStrength;
   return { walls, troops: t.troops, total: walls + t.troops };
 }

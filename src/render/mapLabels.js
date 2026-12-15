@@ -38,10 +38,38 @@ export function mapLabels(mapData) {
   });
 }
 
+/*
+ * Die Namen werden zur festen Blickrichtung der gespielten Zivilisation gedreht (immer
+ * schräg über die Karte, siehe config.view.camera.civAzimuthDeg). Es gibt nur zwei
+ * mögliche Schriftlinien: die beiden Diagonalen. Die Freihaltefläche ist deshalb die
+ * Vereinigung beider gedrehter Rechtecke (ein „X“) – sie gilt für jede Zivilisation.
+ */
+const D = Math.SQRT1_2;
+
+/** Abstand von (u, v) zur Namensfläche (0 = darauf). */
+export function labelDistance(l, u, v) {
+  const du = u - l.u;
+  const dv = v - l.v;
+  const a = Math.abs((du + dv) * D); // entlang Diagonale 1
+  const b = Math.abs((du - dv) * D); // entlang Diagonale 2
+  const r1 = Math.hypot(Math.max(0, a - l.halfW), Math.max(0, b - l.halfH));
+  const r2 = Math.hypot(Math.max(0, b - l.halfW), Math.max(0, a - l.halfH));
+  return Math.min(r1, r2);
+}
+
 /** Liegt (u, v) auf einer Namensfläche (plus Sicherheitsrand)? */
 export function onLabel(labels, u, v, margin = 0.012) {
   for (const l of labels) {
-    if (Math.abs(u - l.u) <= l.halfW + margin && Math.abs(v - l.v) <= l.halfH + margin) return true;
+    if (labelDistance(l, u, v) <= margin) return true;
   }
   return false;
+}
+
+/**
+ * Drehwinkel der Schrift (Bogenmaß, im Uhrzeigersinn auf der Textur) für eine Kamera-Blickrichtung,
+ * auf ±45°/±135° gerundet: Schrift-„oben“ zeigt von der Kamera weg → lesbar.
+ */
+export function labelAngleFor(azimuth) {
+  const q = Math.PI / 2;
+  return Math.round((-azimuth - Math.PI / 4) / q) * q + Math.PI / 4;
 }
