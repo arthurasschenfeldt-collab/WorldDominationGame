@@ -77,7 +77,8 @@ function start() {
       const { state: next, events } = resolveRound(state, orders, seed + 1, CONFIG);
       const count = (type) => events.filter((e) => e.type === type).length;
       lastRoundText = `Runde ${state.round}: ${orders.length} Züge, ${count('battle')} Kämpfe, `
-        + `${count('conquer')} Eroberungen`;
+        + `${count('conquer')} Eroberungen`
+        + (count('retreat') ? `, ${count('retreat')} Rückzüge` : '');
       const out = events.filter((e) => e.type === 'eliminated').map((e) => getCiv(e.player).name);
       if (out.length) lastRoundText += ` · ausgeschieden: ${out.join(', ')}`;
       // Angriffe auf gehaltene Hauptstädte: Mauer erbebt

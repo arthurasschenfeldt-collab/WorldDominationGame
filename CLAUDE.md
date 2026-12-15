@@ -34,7 +34,8 @@ style.css                Vollbild-Layout, Touch-Regeln, HUD, Panels, Fehler-Bann
 src/main.js              verbindet Config, Zustand, Szene, Kamera, Antippen, Panels, Render-Schleife
 
 src/game/                REINE Logik/Daten (kein Three.js, kein DOM, kein Math.random)
-  config.js              zentrale Spiel-/Balancing-Werte (u. a. capitalWallStrength 20, fortBaseStrength 15) + view
+  config.js              zentrale Spiel-/Balancing-Werte (u. a. capitalWallStrength 20, fortBaseStrength 15,
+                         restingDefenseMultiplier 0.85, combatChanceMin/Max 0.05/0.95, overwhelmLossMultiplier 2) + view
                          (Kamera: fixedPolar, civAzimuthDeg je Zivilisation, min/maxCameraDistance; view.touch
                          Tap-Schwellen; view.capitalWall Mauer-Animation; Licht, Himmel, Besitzfarben view.colors,
                          Umgebung view.surroundings – nur Zahlen/Farben)
@@ -43,11 +44,14 @@ src/game/                REINE Logik/Daten (kein Three.js, kein DOM, kein Math.r
   names.js               Gebietsnamen (Base historisch, Mitte erfunden)
   mapgen.js              generateMap(): organische, spiegelsymmetrische Gebiete (Voronoi + Verwirbelung),
                          Raster ids/distance, Nachbarn, Fläche, Anker, locate(u,v)
-  state.js               Zustand (JSON), createInitialState, buildMapData, defenseOf (Mauern/Fort-Grundstärke),
+  state.js               Zustand (JSON), createInitialState, buildMapData, defenseOf (Mauern/Fort-Grundstärke,
+                         ruhende Truppen mit Malus → effective),
                          Forts (placeFort, autoPlaceAllForts)
   orders.js              Befehle: availableTroops, validateOrder, addOrder, sequenceOrders
-  combat.js              fight(): Mini-Runden A^k/(A^k+V^k), Mauer-Verteidiger
-  rules.js               resolveRound(state, orders, seed, config) → { state, events }
+  combat.js              fight(): Mini-Runden A^k/(A^k+V^k), begrenzte Odds (chanceMin/Max), Mauer-Verteidiger,
+                         Rückzug bei maxAttackerLosses
+  rules.js               resolveRound(state, orders, seed, config) → { state, events } (Events u. a. move, battle,
+                         conquer, retreat, void, eliminated, victory, production)
   round.js               Planungsphase: startPlanning, planOrder, timeLeftMs, markReady, isPlanningOver, resetPlayerOrders
   visibility.js          Nebel: visibleTroopIds(state, viewer), viewFor()
   devTools.js            nur Test-Hilfen (setResting, adjustTroops, randomOrders) – keine KI!
@@ -97,7 +101,7 @@ src/ui/                  DOM-Oberfläche
   devPanel.js            🧪 Vorschau-Panel (Ansicht wechseln, Testrunde, Schlaf, Truppen, Neues Spiel)
 
 tests/                   harness.js (Mini-Test-Runner), helpers.js, map.test.js, rules.test.js, architecture.test.js
-docs/GAME_DESIGN.md      Spielregeln, Annahmen (A1–A37), Darstellung, Roadmap
+docs/GAME_DESIGN.md      Spielregeln, Annahmen (A1–A44), Darstellung, Roadmap
 vendor/                  später: Three.js lokal für die Offline-PWA
 ```
 
@@ -111,6 +115,7 @@ vendor/                  später: Three.js lokal für die Offline-PWA
 - **Lesbarkeit zuerst:** Neue Deko immer über `put()` in decorations.js platzieren (prüft `isFree`: Namen, Grenzen, Anker, Hauptstädte, Wasser). Namensflächen kommen aus `mapLabels.js`.
 - **Darstellungs-Werte** (Kamera, Licht, Himmel) stehen in `CONFIG.view` – dort anpassen, nicht im Render-Code.
 - **Höhen:** Alles, was auf der Karte steht, nutzt `TILE_TOP + terrain.heightAt(u, v)`. Gelände ist rein optisch.
+- **Kampfstärke:** Im Kampf zählt `defenseOf().effective` (ruhende mit Malus), Verluste treffen die echten `troops`.
 - **Fort-Regel:** `troops` sind immer bewegliche Truppen. Die feste Grundstärke kommt nur über `defenseOf()` (Hauptstadt 20 = `capitalWallStrength`, Fort 15) in den Kampf und steht nie in `troops`.
 - **Performance:** Wiederkehrendes als InstancedMesh, Modelle mit `mergeParts` verschmelzen, Pixelratio ≤ 2, nur 1 schattenwerfendes Licht. Karten-Textur nur bei Besitzwechsel neu malen (~1 Mio. Pixel).
 - **Besitzwechsel:** main.js ruft `painter.paint(owners)` und `decorations.recolor(owners, CIV_COLORS)` gemeinsam auf.
@@ -194,6 +199,12 @@ vendor/                  später: Three.js lokal für die Offline-PWA
   - 1 Finger schieben, 2 Finger zoomen mit min/maxCameraDistance, Tap-Schwelle in config.
   - Hauptstadt-Befestigung 20 Soldaten (Logik, Config, Tests) + animierte 3D-Mauer mit 20 Wächtern.
   - `tests.html` mit 53 Tests.
+- **Regel-Integration (DeepSeek-Entwurf, geprüft) abgeschlossen:**
+  - Zzz-Malus (ruhende Verteidiger 85 %), begrenzte Zufalls-Odds (5–95 %), Übermacht-Niederlage mit max. 2× Verlust
+    und Rückzug (Ereignis `retreat`).
+  - Aus dem Entwurf NICHT übernommen: alte Kamera-Werte und `capitalDefenseBonus` (hätten das 7. Upgrade
+    zurückgedreht), Feld `wallBreached` (überflüssig, siehe A44).
+  - `tests.html` mit 58 Tests.
 
 ## Nächste Session: Meilenstein 4 – Spielbare Partie gegen 3 KIs
 1. **Spielstart:** Fort-Platzierung per Tippen (2 Forts, `canPlaceFort`/`placeFort`), KIs setzen mit `autoFortChoice`.

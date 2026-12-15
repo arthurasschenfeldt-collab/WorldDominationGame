@@ -7,12 +7,16 @@
  *      danach greift die Gegenseite mit dem an, was ihr noch geblieben ist.
  *      Zwei Angriffe auf dasselbe neutrale 0-Feld: der Schnellere besetzt es,
  *      der Zweite muss es dann erobern.
+ *      Ruhende Verteidiger kämpfen mit Malus (restingDefenseMultiplier), die Verlustchance je
+ *      Mini-Runde ist begrenzt (combatChanceMin/Max), Übermacht-Niederlage → Rückzug.
  *   2. Fällt eine Hauptstadt, scheidet ihr Besitzer sofort aus (Gebietsübergabe).
  *   3. Am Rundenende: Produktion, Ruhe-Zustand zurücksetzen, nächste Runde.
  *
  * events (für die Animation ab M4), z. B.:
  *   { type: 'move', orderSeq, playerId, from, to, troops }
- *   { type: 'battle', orderSeq, playerId, defender, from, to, sent, ...fight-Ergebnis }
+ *   { type: 'battle', orderSeq, playerId, defender, from, to, sent, walls, defenders,
+ *     restingDefenders, effectiveDefenders, overwhelm, ...fight-Ergebnis (inkl. retreated) }
+ *   { type: 'retreat', orderSeq, playerId, from, to, troops, reason: 'overwhelm' }
  *   { type: 'conquer', orderSeq, playerId, from, to, troops, previousOwner }
  *   { type: 'void', orderSeq, playerId, reason }
  *   { type: 'eliminated', player, by }   { type: 'victory', winner }
@@ -94,8 +98,10 @@ function executeOrder(state, order, rng, config, events) {
 
   const previousOwner = dst.owner;
   const isCapital = state.map.territories[to].capitalOf !== null && state.map.territories[to].capitalOf === previousOwner;
-  // Feste Grundstärke: Hauptstadt-Mauern oder Fort (15) – fällt zuerst, erholt sich danach
-  const { walls } = defenseOf(state, to, config);
+  // Feste Grundstärke: Hauptstadt-Mauern (20) oder Fort (15) – fällt zuerst, erholt sich danach.
+  // Ruhende Verteidiger (Zzz) kämpfen nur mit restingDefenseMultiplier (kleiner Malus).
+  const def = defenseOf(state, to, config);
+  const { walls } = def;
 
   if (dst.troops === 0 && walls === 0) {
     // Leeres Gebiet: Einnahme ohne Kampf
@@ -104,16 +110,35 @@ function executeOrder(state, order, rng, config, events) {
     dst.resting = sent;
     events.push({ type: 'conquer', orderSeq, playerId, from, to, troops: sent, previousOwner, fought: false });
   } else {
-    const result = fight(sent, dst.troops, walls, config.combatExponent, rng);
-    events.push({ type: 'battle', orderSeq, playerId, defender: previousOwner, from, to, sent, walls, ...result });
+    // Übermacht-Regel: Wer mit Übermacht angreift (sent > Verteidigungsstärke) und trotzdem
+    // Pech hat, verliert höchstens overwhelmLossMultiplier × Verteidigungsstärke und zieht sich zurück.
+    const overwhelm = sent > def.total;
+    const result = fight(sent, def.effective, walls, config.combatExponent, rng, {
+      chanceMin: config.combatChanceMin ?? 0,
+      chanceMax: config.combatChanceMax ?? 1,
+      maxAttackerLosses: overwhelm ? (config.overwhelmLossMultiplier ?? Infinity) * def.total : Infinity,
+    });
+    // Verluste treffen die echten Truppen (der Malus macht ruhende Verteidiger nur schwächer)
+    const defendersLeft = result.attackerWon ? 0 : Math.max(0, dst.troops - result.defenderLosses);
+    events.push({
+      type: 'battle', orderSeq, playerId, defender: previousOwner, from, to, sent, walls,
+      defenders: dst.troops, restingDefenders: def.resting, effectiveDefenders: def.effective, overwhelm,
+      ...result, defendersLeft,
+    });
     if (result.attackerWon) {
       dst.owner = playerId;
       dst.troops = result.attackersLeft;
       dst.resting = result.attackersLeft;
       events.push({ type: 'conquer', orderSeq, playerId, from, to, troops: result.attackersLeft, previousOwner, fought: true });
     } else {
-      dst.troops = result.defendersLeft;
+      dst.troops = defendersLeft;
       dst.resting = Math.min(dst.resting, dst.troops);
+      if (result.retreated && result.attackersLeft > 0) {
+        // Rückzug ins Herkunftsgebiet; die Rückkehrer ruhen für den Rest der Runde
+        src.troops += result.attackersLeft;
+        src.resting += result.attackersLeft;
+        events.push({ type: 'retreat', orderSeq, playerId, from, to, troops: result.attackersLeft, reason: 'overwhelm' });
+      }
     }
   }
 

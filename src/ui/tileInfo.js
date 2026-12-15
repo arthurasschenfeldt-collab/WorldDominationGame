@@ -77,7 +77,7 @@ export function createTileInfo(root, config, onClose) {
     if (visible) {
       if (t.fort) row('Verteidigung', `${config.fortBaseStrength} + ${t.troops}`, 'troops');
       else row('Truppen', t.troops === 0 ? '0 (kein Helm)' : String(t.troops), 'troops');
-      if (t.resting > 0) row('Ruhend', `${t.resting} (dürfen diese Runde nicht weiterziehen)`, 'rest');
+      if (t.resting > 0) row('Ruhend', `${t.resting} (ziehen nicht weiter, verteidigen mit ${Math.round(config.restingDefenseMultiplier * 100)} %)`, 'rest');
     } else {
       row('Truppen', 'verborgen (grenzt nicht an dein Gebiet)', 'troops');
     }

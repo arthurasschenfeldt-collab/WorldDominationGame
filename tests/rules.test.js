@@ -9,6 +9,7 @@ import { mulberry32 } from '../src/game/rng.js';
 import { addOrder, validateOrder, sequenceOrders, availableTroops } from '../src/game/orders.js';
 import { fight, defenderLossChance } from '../src/game/combat.js';
 import { resolveRound } from '../src/game/rules.js';
+import { defenseOf } from '../src/game/state.js';
 import {
   startPlanning, planOrder, timeLeftMs, markReady, isPlanningOver, resetPlayerOrders,
 } from '../src/game/round.js';
@@ -130,8 +131,81 @@ test('Mauer-Verteidiger fallen zuerst', () => {
   assertEqual(r.defenderLosses, 3);
 });
 
+test('Begrenzte Zufalls-Odds: Verlustchance bleibt zwischen combatChanceMin und combatChanceMax', () => {
+  assert(CONFIG.combatChanceMin > 0 && CONFIG.combatChanceMax < 1, 'Grenzen in config.js');
+  const lim = { chanceMin: CONFIG.combatChanceMin, chanceMax: CONFIG.combatChanceMax };
+  // 30 gegen 1: ungebremst ≈ 0.99, begrenzt höchstens 0.95 → ein Zufallswert von 0.97 trifft den Angreifer
+  const strong = fight(30, 1, 0, 1.3, () => 0.97, lim);
+  assert(strong.attackerLosses > 0, 'auch Übermacht kann Verluste haben');
+  const unbounded = fight(30, 1, 0, 1.3, () => 0.97);
+  assertEqual(unbounded.attackerLosses, 0, 'ohne Grenze kein Verlust');
+  // 1 gegen 30: begrenzt mindestens 0.05 → ein Zufallswert von 0.03 trifft den Verteidiger
+  const weak = fight(1, 30, 0, 1.3, () => 0.03, lim);
+  assert(weak.defenderLosses > 0, 'auch der Unterlegene hat eine Chance');
+});
+
+test('Übermacht-Niederlage: höchstens 2 × Verlust, der Rest zieht sich zurück', () => {
+  const r = fight(20, 5, 0, 1.3, () => 0.999, { chanceMax: 0.95, maxAttackerLosses: 10 });
+  assert(r.retreated && !r.attackerWon);
+  assertEqual(r.attackerLosses, 10);
+  assertEqual(r.attackersLeft, 10);
+});
+
 // ---------------------------------------------------------------------------
 group('Rundenauflösung');
+
+test('Zzz-Malus: ruhende Verteidiger kämpfen mit 85 %', () => {
+  assertEqual(CONFIG.restingDefenseMultiplier, 0.85);
+  const s = planningState();
+  const [a, b] = plainNeighborPair(s);
+  setT(s, b, 'rome', 20, { resting: 20 });
+  const d = defenseOf(s, b, CONFIG);
+  assertEqual([d.troops, d.resting, d.effective, d.total], [20, 20, 17, 17]);
+  setT(s, b, 'rome', 20, { resting: 4 });
+  assertEqual(defenseOf(s, b, CONFIG).effective, 19, '16 wach + 4 × 0.85 ≈ 3');
+  // Im Kampf: der Angreifer trifft auf die effektive Stärke, Verluste treffen echte Truppen
+  setT(s, b, 'rome', 20, { resting: 20 });
+  setT(s, a, 'egypt', 3);
+  const { state, events } = resolveRound(s, [order('egypt', a, b, 3, 0)], 4, CONFIG);
+  const battle = events.find((e) => e.type === 'battle');
+  assertEqual(battle.effectiveDefenders, 17);
+  assertEqual(battle.restingDefenders, 20);
+  // nach der Runde: echte Truppen minus Verluste plus Produktion
+  assertEqual(state.territories[b].troops, 20 - battle.defenderLosses + s.map.territories[b].production);
+});
+
+test('Übermacht-Rückzug im Spiel: Rückkehrer kommen heim und ruhen', () => {
+  const s = planningState();
+  const [a, b] = plainNeighborPair(s);
+  setT(s, a, 'rome', 25);
+  setT(s, b, null, 5);
+  const unlucky = { ...CONFIG, combatChanceMin: 0, combatChanceMax: 0 }; // Angreifer verliert jede Mini-Runde
+  const { events } = resolveRound(s, [order('rome', a, b, 20, 0)], 1, unlucky);
+  const battle = events.find((e) => e.type === 'battle');
+  const retreat = events.find((e) => e.type === 'retreat');
+  assert(battle.overwhelm && battle.retreated);
+  assertEqual(battle.attackerLosses, 10, '2 × Verteidigungsstärke 5');
+  assertEqual(retreat.troops, 10);
+  // Ohne Übermacht (4 gegen 5) gibt es keinen Rückzug
+  const s2 = planningState();
+  setT(s2, a, 'rome', 4);
+  setT(s2, b, null, 5);
+  const r2 = resolveRound(s2, [order('rome', a, b, 4, 0)], 1, unlucky);
+  assert(!r2.events.some((e) => e.type === 'retreat'));
+  assertEqual(r2.events.find((e) => e.type === 'battle').attackerLosses, 4);
+});
+
+test('Rückzug: zurückgekehrte Truppen dürfen in derselben Runde nicht weiterziehen', () => {
+  const s = planningState();
+  const [a, m] = plainNeighborPair(s);
+  setT(s, a, 'rome', 20);
+  setT(s, m, null, 5);
+  const unlucky = { ...CONFIG, combatChanceMin: 0, combatChanceMax: 0 };
+  // a greift m mit allen 20 an (verliert, 10 kehren zurück); ein zweiter Befehl von a findet nur Ruhende
+  const { events } = resolveRound(s, [order('rome', a, m, 20, 0, 1), order('rome', a, m, 10, 100, 2)], 1, unlucky);
+  const v = events.find((e) => e.type === 'void' && e.orderSeq === 2);
+  assert(v, 'zweiter Befehl verfällt: die Rückkehrer ruhen');
+});
 
 test('Leeres neutrales Gebiet wird ohne Kampf eingenommen', () => {
   const s = planningState();

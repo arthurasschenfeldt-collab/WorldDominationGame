@@ -16,23 +16,37 @@ export function defenderLossChance(attackers, defenders, k) {
   return a / (a + defenders ** k);
 }
 
+/** Verlustchance auf [min, max] begrenzt (begrenzte Zufalls-Odds aus config.js). */
+export function boundedChance(p, min = 0, max = 1) {
+  return Math.min(max, Math.max(min, p));
+}
+
 /**
  * @param {number} attackers angreifende Truppen (≥ 1)
  * @param {number} defenders echte Verteidiger-Truppen (≥ 0)
  * @param {number} walls     Mauer-Verteidiger (Hauptstadt-Bonus, ≥ 0)
  * @param {number} k         Kampf-Exponent
  * @param {() => number} rng seedbarer Zufall
+ * @param {object} [opts]
+ * @param {number} [opts.chanceMin] untere Grenze der Verlustchance (Standard 0 = unbegrenzt)
+ * @param {number} [opts.chanceMax] obere Grenze der Verlustchance (Standard 1)
+ * @param {number} [opts.maxAttackerLosses] Übermacht-Regel: bei so vielen Verlusten bricht der
+ *        Angreifer ab und zieht sich zurück (Standard: unbegrenzt)
  * @returns {{ attackersLeft, defendersLeft, attackerLosses, defenderLosses, wallLosses,
- *             attackerWon: boolean, rounds: number }}
+ *             attackerWon: boolean, retreated: boolean, rounds: number }}
  */
-export function fight(attackers, defenders, walls, k, rng) {
+export function fight(attackers, defenders, walls, k, rng, opts = {}) {
+  const { chanceMin = 0, chanceMax = 1, maxAttackerLosses = Infinity } = opts;
   let a = attackers;
   let d = defenders;
   let w = walls;
   let rounds = 0;
+  let retreated = false;
   while (a > 0 && d + w > 0) {
+    if (attackers - a >= maxAttackerLosses) { retreated = true; break; } // Rückzug
     rounds++;
-    if (rng() < defenderLossChance(a, d + w, k)) {
+    const p = boundedChance(defenderLossChance(a, d + w, k), chanceMin, chanceMax);
+    if (rng() < p) {
       if (w > 0) w--; else d--;
     } else {
       a--;
@@ -44,7 +58,8 @@ export function fight(attackers, defenders, walls, k, rng) {
     attackerLosses: attackers - a,
     defenderLosses: defenders - d,
     wallLosses: walls - w,
-    attackerWon: a > 0,
+    attackerWon: a > 0 && !retreated,
+    retreated,
     rounds,
   };
 }

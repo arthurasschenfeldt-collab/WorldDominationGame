@@ -82,7 +82,7 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 ### Ruhe-Regel
 
 - Truppen, die in dieser Runde von A nach B bewegt wurden, **ruhen** für den Rest der Runde auf B.
-  - Sie dürfen nicht weiterziehen, **verteidigen aber normal**.
+  - Sie dürfen nicht weiterziehen und **verteidigen mit kleinem Malus** (Zzz): Ruhende Truppen zählen im Kampf nur mit `restingDefenseMultiplier` = 85 % (kaufmännisch gerundet, z. B. 20 ruhende → 17). Verluste treffen trotzdem die echten Truppen.
   - Darstellung: ein **Schlafsymbol (💤) über dem 3D-Helm** von B.
 - Truppen, die schon vorher auf B standen, dürfen weiterziehen.
 - In der Planung heißt das: Verfügbar auf einem Feld sind *Truppen zu Rundenbeginn minus die bereits verplanten Abzüge*. Ankommende Truppen zählen in dieser Runde nie als verfügbar.
@@ -124,7 +124,9 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
   - Der Verteidiger verliert mit der Wahrscheinlichkeit `p = A^k / (A^k + V^k)`.
   - Der Angreifer verliert mit der Wahrscheinlichkeit `1 − p`.
   - Dabei ist `A` die aktuelle Angreiferzahl, `V` die aktuelle Verteidigerstärke und `k = combatExponent ≈ 1.3`.
+- **Begrenzte Zufalls-Odds:** `p` wird auf `combatChanceMin` … `combatChanceMax` (5 % … 95 %) begrenzt. Kein Kampf ist völlig sicher oder völlig hoffnungslos.
 - Der Kampf endet, wenn eine Seite bei 0 ist.
+- **Übermacht-Niederlage:** Greift jemand mit Übermacht an (mehr Truppen als die Verteidigungsstärke aus Mauer + Truppen) und hat trotzdem Pech, verliert er höchstens `overwhelmLossMultiplier` = 2 × diese Verteidigungsstärke. Dann bricht er ab, die übrigen Angreifer ziehen sich ins Herkunftsgebiet zurück und ruhen dort für den Rest der Runde.
 - **Sieg des Angreifers:** Die überlebenden Angreifer ziehen ein, das Feld wechselt den Besitzer, und die Truppen ruhen (Ruhe-Regel).
 - Der Zufall kommt ausschließlich aus dem seedbaren PRNG (`mulberry32`). So ist jede Partie reproduzierbar und multiplayerfähig.
 - **Animation:** eine kurze, witzige Kampfszene (z. B. Helme „hauen sich auf den Kopf“) und danach eine Ergebnisanzeige (z. B. „−4 / −2“).
@@ -189,6 +191,10 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 | A38 | **Tippen vs. Schieben** | Ein Tippen ist 1 Finger, höchstens `view.touch.tapMovePx` (12 px) Bewegung und höchstens `tapMaxMs` (550 ms). Alles andere ist Schieben/Zoomen und wählt nichts aus. | – |
 | A39 | **Hauptstadt-Mauer 20** | Die feste Befestigung der Hauptstadt sind **20 Mauer-Soldaten** (`capitalWallStrength`). Sie fallen im Kampf zuerst und erholen sich nach jedem Kampf vollständig (wie bisher, nur 20 statt 25). | – |
 | A40 | **Mauer in 3D** | Um jede Hauptstadt steht ein Mauerring mit Türmen und genau **20 Wächtern** in Besitzfarbe (`view.capitalWall`). Animationen: Aufbau beim Spielstart, Beben bei einem Angriff, Einsturz bei Eroberung (Wächter verschwinden). Die Mauer steht nur im Hauptstadt-Gebiet, nie auf Namen, Wasser oder außerhalb der Karte; sie ist niedrig, damit Plaketten frei bleiben. Wird die Stadt zurückerobert, baut sich die Mauer neu auf (rein optisch, die Kampfregel bleibt A39). | – |
+| A41 | **Zzz-Malus** | Ruhende Verteidiger kämpfen mit 85 % (`restingDefenseMultiplier`, gerundet: 1–2 Ruhende haben praktisch keinen Malus, 20 Ruhende zählen als 17). Mauer und Fort-Grundstärke ruhen nie. | Malus später stärker/schwächer? |
+| A42 | **Begrenzte Odds** | Die Verlustchance je Mini-Runde liegt immer zwischen 5 % und 95 % (`combatChanceMin/Max`). Die Formel `A^k/(A^k+V^k)` bleibt, nur die Extreme werden gekappt. | – |
+| A43 | **Übermacht-Rückzug** | „Übermacht“ = gesendete Truppen > Verteidigungsstärke (Mauer + effektive Truppen). Der Verlust ist auf 2 × diese Stärke gedeckelt, nicht nur auf 2 × die Truppen, damit ein Angriff auf eine leere Hauptstadt (nur Mauer) nicht verlustfrei wird. Rückkehrer ruhen. Ereignis `retreat`. | – |
+| A44 | **Durchbrochene Hauptstadtmauer** | Kein eigenes Feld `wallBreached` nötig: Eine eroberte Hauptstadt hat automatisch keine Mauer mehr, weil ihr Gründer sofort ausscheidet und die Mauer nur dem Gründer gilt (`defenseOf`). | – |
 | A23 | **Kartenform** | Feste Karte (gleicher `mapSeed`), spiegelsymmetrisch für Fairness. Größere Base-Gebiete in den Ecken, neutrale Mitte mit großem Zentrum („Rabenkamm“). | Soll es später mehrere Karten zur Auswahl geben? |
 
 ---

@@ -34,6 +34,11 @@ export const CONFIG = Object.freeze({
   // --- Kampf -------------------------------------------------------------
   // Verteidiger verliert eine Truppe mit Chance A^k / (A^k + V^k)
   combatExponent: 1.3,
+  combatChanceMin: 0.05,          // begrenzte Zufalls-Odds: Verlustchance je Mini-Runde nie unter 5 % …
+  combatChanceMax: 0.95,          // … und nie über 95 % (kein Kampf ist völlig sicher oder völlig hoffnungslos)
+  restingDefenseMultiplier: 0.85, // Zzz-Malus: ruhende Truppen verteidigen mit 85 % (kaufmännisch gerundet)
+  overwhelmLossMultiplier: 2,     // Übermacht-Niederlage: Angreifer verliert höchstens 2 × Verteidigungsstärke,
+                                  // der Rest zieht sich zurück (und ruht)
 
   // --- Rundenablauf ------------------------------------------------------
   roundDurationSec: 30,      // Planungsphase in Sekunden

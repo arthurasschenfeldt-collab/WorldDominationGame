@@ -115,10 +115,14 @@ export function getPlayer(state, playerId) {
 
 /**
  * Verteidigungsstärke eines Gebiets.
- *   walls  = feste Grundstärke (Hauptstadt des Besitzers: capitalWallStrength = 20 Soldaten,
- *            Fort: fortBaseStrength) – statisch, fällt im Kampf zuerst, erholt sich danach
- *   troops = bewegliche Truppen
- * @returns {{ walls: number, troops: number, total: number }}
+ *   walls     = feste Grundstärke (Hauptstadt des Besitzers: capitalWallStrength = 20 Soldaten,
+ *               Fort: fortBaseStrength) – statisch, fällt im Kampf zuerst, erholt sich danach.
+ *               Eine eroberte Hauptstadt hat keine Mauer mehr (ihr Gründer ist ausgeschieden).
+ *   troops    = bewegliche Truppen (echte Anzahl)
+ *   resting   = davon ruhend (Zzz)
+ *   effective = kämpfende Stärke: wache Truppen + ruhende × restingDefenseMultiplier (gerundet)
+ *   total     = walls + effective
+ * @returns {{ walls, troops, resting, effective, total }}
  */
 export function defenseOf(state, territoryId, config) {
   const t = state.territories[territoryId];
@@ -126,7 +130,10 @@ export function defenseOf(state, territoryId, config) {
   let walls = 0;
   if (info.capitalOf && info.capitalOf === t.owner) walls = config.capitalWallStrength;
   else if (t.fort) walls = config.fortBaseStrength;
-  return { walls, troops: t.troops, total: walls + t.troops };
+  const resting = Math.min(t.resting, t.troops);
+  const mult = config.restingDefenseMultiplier ?? 1;
+  const effective = t.troops - resting + Math.round(resting * mult);
+  return { walls, troops: t.troops, resting, effective, total: walls + effective };
 }
 
 // ---- Fort-Platzierung (phase 'setup') -------------------------------------
