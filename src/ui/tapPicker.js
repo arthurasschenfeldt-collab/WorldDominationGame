@@ -84,4 +84,6 @@ export function createTapPicker(canvas, getCamera, boardGroup, idAt, onTap) {
     }
     return null;
   }
+
+  return { pick }; // auch für Drag & Drop (Gebiet unter dem Finger)
 }

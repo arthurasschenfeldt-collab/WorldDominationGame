@@ -26,7 +26,7 @@
 ## 2. Startmenü (Meilenstein 6)
 
 - Auswahl: **Zufall („Random“)** oder eine bestimmte Zivilisation, jeweils mit kurzem Hypetext.
-- Platzhalter-Buttons: **Modus** (KI vs. Multiplayer) und **Rundenlänge** (Standard 30 s).
+- Platzhalter-Buttons: **Modus** (KI vs. Multiplayer) und **Rundenlänge** (Standard 1:30 = 90 s).
 - Start-Button → Fort-Platzierung → erste Runde.
 
 ---
@@ -56,7 +56,7 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 - Jede Zivilisation startet mit einer **Base aus 7 Gebieten** in ihrer Ecke. Die **Hauptstadt** ist das Eckgebiet.
 - **Gleiche Start-Truppen für alle:** `startTroopsTotal` = 30. Davon stehen 8 in der Hauptstadt, der Rest wird gleichmäßig auf die 6 übrigen Base-Gebiete verteilt (4/4/4/4/3/3).
 - Die **neutrale Mitte** (17 Gebiete) hat überwiegend `0` Truppen, vereinzelt 1–2 (`neutralWeakChance`, `neutralWeakMax`). Die Verteilung ist ebenfalls gespiegelt.
-- **Fort-Platzierung (Phase `setup`):** Jeder Spieler baut **2 Forts** auf eigenen Base-Gebieten außer der Hauptstadt. Jedes Fort hat eine feste **Grundstärke von 15** (`fortBaseStrength`). Die Truppenzahl des Gebiets ändert sich durch den Bau nicht. Erst danach beginnt die Planungsphase.
+- **Fort-Platzierung (Phase `setup`):** Jeder Spieler baut **2 Forts** auf eigenen Base-Gebieten außer der Hauptstadt. Jedes Fort hat eine feste **Grundstärke von 10** (`fortBaseStrength`). Die Truppenzahl des Gebiets ändert sich durch den Bau nicht. Erst danach beginnt die Planungsphase.
   - In M3 setzen alle Spieler ihre Forts automatisch an die Front (Gebiete mit den meisten Nachbarn außerhalb der Base). Die Auswahl per Tippen folgt in M4.
 
 ---
@@ -65,7 +65,7 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 
 - `0` Truppen auf einem Gebiet sind erlaubt. Ein solches Gebiet ohne Hauptstadt wird **ohne Kampf** eingenommen.
 - Ein Zug geht immer **genau 1 Schritt** in ein direkt benachbartes Gebiet.
-- **Forts:** Die feste Grundstärke 15 zieht nie. **Alle Truppen auf einem Fort-Gebiet darüber hinaus** (Start, Produktion, Nachschub) können ganz normal verschoben werden oder angreifen. Anzeige am Fort: `15` (nur Grundstärke) bzw. `15+X` (X = bewegliche Truppen).
+- **Forts:** Die feste Grundstärke 10 zieht nie. **Alle Truppen auf einem Fort-Gebiet darüber hinaus** (Start, Produktion, Nachschub) können ganz normal verschoben werden oder angreifen. Anzeige am Fort: `15` (nur Grundstärke) bzw. `15+X` (X = bewegliche Truppen).
 - **Verschieben auf ein eigenes Nachbarfeld:**
   - Die Truppenanzahl wird per Auswahlbutton gewählt. Man darf auch alle Truppen abziehen, sodass das Startfeld bei `0` steht.
   - Im Zielfeld werden die Truppen addiert.
@@ -91,7 +91,7 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 
 ## 6. Rundenablauf
 
-1. **Planungsphase (30 s, `roundDurationSec`)**
+1. **Planungsphase (1:30 = 90 s, `roundDurationSec`)**
    - Mensch und 3 KIs planen **gleichzeitig**.
    - Jeder bestätigte Befehl erhält eine fortlaufende **Befehlsnummer `orderSeq`**, sortiert nach dem Zeitpunkt, an dem er gesetzt wurde.
    - Mit dem Button **„Fertig“** kann der Mensch die Planung früher beenden. Die Phase endet, wenn alle fertig sind oder die Zeit abläuft.
@@ -133,7 +133,7 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 
 ### Hauptstadt & Forts
 
-- **Fort (präzisiert im Upgrade nach M3):** feste **Grundstärke 15** (`fortBaseStrength`). Sie wirkt wie Mauer-Verteidiger: Im Kampf fällt sie zuerst, danach kämpfen die beweglichen Truppen des Gebiets. Nach jedem Kampf erholt sie sich vollständig. Sie zieht nie. Ein Fort mit 0 beweglichen Truppen muss also trotzdem gegen 15 erobert werden.
+- **Fort (präzisiert im Upgrade nach M3):** feste **Grundstärke 10** (`fortBaseStrength`, geändert von 15). Sie wirkt wie Mauer-Verteidiger: Im Kampf fällt sie zuerst, danach kämpfen die beweglichen Truppen des Gebiets. Nach jedem Kampf erholt sie sich vollständig. Sie zieht nie. Ein Fort mit 0 beweglichen Truppen muss also trotzdem gegen 15 erobert werden.
 - Wer ein Fort erobert, übernimmt es samt Grundstärke. Seine überlebenden Angreifer sind normale, bewegliche Truppen.
 - **Hauptstadt:** *(geändert im 7. Upgrade)* feste **Stadtmauer mit 20 Soldaten** (`capitalWallStrength` = 20) in Form von **„Mauer-Verteidigern“**. Sie fallen im Kampf zuerst, danach kämpfen die echten Truppen. Vor jedem neuen Kampf erholen sie sich vollständig. Eine Hauptstadt mit 0 Truppen muss deshalb trotzdem erobert werden.
 
@@ -153,10 +153,10 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 | # | Thema | Getroffene Annahme | Offen / später klären |
 |---|---|---|---|
 | A1 | **Fort-Platzierung** | Phase `setup` vor Runde 1. Forts nur auf eigene Gebiete, nicht auf die Hauptstadt, höchstens 1 pro Gebiet. KI und (in M3) alle Spieler setzen automatisch an die Front. | Sollen Forts auch später (z. B. per Ereignis) gebaut werden können? |
-| A2 | **Fort bei Eroberung** | Das Fort bleibt stehen und gehört danach dem Eroberer, inklusive der Grundstärke 15. Die überlebenden Angreifer sind bewegliche Truppen. | Alternativ: Das Fort wird bei Eroberung zerstört. |
-| A3 | **Fort-Stärke 15** | *(geändert im Upgrade)* Die 15 sind eine **feste Grundstärke** wie die Mauer-Verteidiger der Hauptstadt (20): Sie fällt im Kampf zuerst, erholt sich danach und zieht nie. Alle Truppen darüber hinaus sind beweglich. | Soll die Grundstärke später durch Ereignisse schwanken können? |
+| A2 | **Fort bei Eroberung** | Das Fort bleibt stehen und gehört danach dem Eroberer, inklusive der Grundstärke 10. Die überlebenden Angreifer sind bewegliche Truppen. | Alternativ: Das Fort wird bei Eroberung zerstört. |
+| A3 | **Fort-Stärke 10** | *(geändert: 15 → 10)* Die 10 sind eine **feste Grundstärke** wie die Mauer-Verteidiger der Hauptstadt (20): Sie fällt im Kampf zuerst, erholt sich danach und zieht nie. Alle Truppen darüber hinaus sind beweglich. | Soll die Grundstärke später durch Ereignisse schwanken können? |
 | A4 | **Runde zurücksetzen** | Vor „Fertig“ darf der Spieler **alle** Befehle dieser Runde auf einmal zurücksetzen (Button „Runde zurücksetzen“). Einzelne Befehle bleiben unwiderruflich. Die `orderSeq` neuer Befehle richtet sich nach ihrem neuen Zeitpunkt. | Soll das in Multiplayer erlaubt bleiben? |
-| A5 | **Zeitpunkte der KI-Befehle** | Die KIs berechnen ihre Befehle sofort, bekommen aber **simulierte Klickzeitpunkte** über die 30 s verteilt (per PRNG, je nach Persönlichkeit: Aggressiv eher früh, Vorsichtig eher spät). Sonst wäre die KI immer „schneller“. | – |
+| A5 | **Zeitpunkte der KI-Befehle** | Die KIs berechnen ihre Befehle sofort, bekommen aber **simulierte Klickzeitpunkte** über die Planungszeit verteilt (per PRNG, je nach Persönlichkeit: Aggressiv eher früh, Vorsichtig eher spät). Sonst wäre die KI immer „schneller“. | – |
 | A6 | **Truppenproduktion** | *(geändert in M3)* Am **Ende** jeder Runde: Hauptstadt +2, große Gebiete +2, sonst +1. Forts produzieren wie ihr Gebiet; diese Truppen sind beweglich („+X“). | Werte nach Testspielen anpassen. |
 | A7 | **Startwerte** | *(geändert in M3)* 30 Truppen je Spieler (Hauptstadt 8, Rest 4/4/4/4/3/3). Neutral meist 0, ca. 30 % der Gebiete mit 1–2 Truppen (gespiegelt). | – |
 | A8 | **Ecken-Zuordnung** | **Fest:** Rom NW, Ägypten NO, Griechenland SW, Babylon SO. „Zufall“ wählt die Zivilisation, die Ecke ergibt sich daraus. | Soll die Kamera beim Start auf die eigene Ecke blicken? (Karte bleibt immer gleich.) |
@@ -199,7 +199,11 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 | A46 | **KI-Befehle sofort** | Die KIs planen zu Rundenbeginn auf einmal und gelten als „fertig“. Ihre Klickzeiten sind simuliert, die Reihenfolge entscheidet allein `orderSeq` nach Zeitpunkt. Sobald der Mensch „Fertig“ drückt (oder 30 s ablaufen), beginnt die Ausführung. | – |
 | A47 | **Ausführung im Nebel** | Animiert werden nur Ereignisse, deren Start oder Ziel der Spieler sehen darf. Alles andere wird sofort angewendet, ohne etwas zu verraten. Zeitraffer-Knopf: alle Animationen × 0,3. | – |
 | A48 | **Niederlage & Zuschauen** | Fällt die eigene Hauptstadt, erscheint „Niederlage“ mit „Weiter zuschauen“ (alle Truppen sichtbar, Runden laufen mit kurzer Pause automatisch) und „Neues Spiel“. Gewinnt eine Zivilisation, erscheint „Sieg!“ bzw. „Niederlage“ mit „Neues Spiel“. | – |
-| A49 | **Befehlskarte** | Tippe eigenes Gebiet (Start) und dann ein Nachbargebiet (Ziel). Die Karte zeigt die verfügbaren Truppen, bei einem Angriff die Verteidigung (Mauer/Fort + Truppen, ruhende mit Malus) und startet mit „Stärke + 1“ (Angriff) bzw. allen Truppen (Verschieben). Bestätigte Befehle erscheinen als Pfeil mit Zahl. | – |
+| A49 | **Truppen-Regler & Drag & Drop** | *(ersetzt die Befehlskarte)* Antippen eines eigenen Gebiets öffnet in der Bildschirmmitte einen Regler (Slider, − / +, Hälfte, Alle; Start = alle verfügbaren). „Weiter“ wechselt ins Ziehen: Die Truppen-Marke wird mit dem Finger auf das Ziel gezogen (Antippen des Ziels geht auch). Beim Ziehen zeigt ein Hinweis Ziel, Felderzahl und Verteidigung des 1. Schritts. Das × bricht in jedem Schritt ab. Während des Ziehens bewegt sich die Karte nicht. | – |
+| A50 | **Routen (Mehr-Felder-Ziele)** | Ein entferntes Ziel ergibt eine Route (günstigster Weg: eigenes Feld kostet `routeCostOwn` 1, fremdes `routeCostForeign` 3). Truppen marschieren **je Runde genau 1 Feld**. Der Rest wird im Zustand gemerkt (`state.routes`) und zu Beginn der nächsten Planung automatisch wieder als Befehl gesetzt (mit den dann noch verfügbaren Truppen). „Zurücksetzen“ bricht laufende Routen ab. Der Rest des Weges erscheint als blasser Pfeil. | – |
+| A51 | **Kampf-Stopp** | Gibt es unterwegs einen Kampf, endet die Route dort **immer** – auch nach einem Sieg. Ein kampflos besetztes leeres Feld unterbricht die Route nicht. | – |
+| A52 | **Kompakte Ansicht** | Rauszoomen begrenzt (`maxCameraDistance` 13, Hochformat 20, höchstens „Brett passt gerade“). Start näher an der Karte (`startZoom` 0,78), brauner Außenbereich kleiner (`surroundings.size` 22, Dunst näher). Die Karte selbst wird dadurch größer dargestellt, alle Proportionen bleiben gleich. | – |
+| A53 | **Gebietsgrößen** | Die Gewichte der Saatpunkte werden mit `mapSizeVariation` (1,8) verstärkt: Große Gebiete werden größer, kleine kleiner (Verhältnis größtes : kleinstes ca. 5 statt 4). Reihenfolge, Spiegelsymmetrie und die Produktionsregel (groß = Fläche ≥ 1,2 × Median) bleiben unverändert. | – |
 | A23 | **Kartenform** | Feste Karte (gleicher `mapSeed`), spiegelsymmetrisch für Fairness. Größere Base-Gebiete in den Ecken, neutrale Mitte mit großem Zentrum („Rabenkamm“). | Soll es später mehrere Karten zur Auswahl geben? |
 
 ---
@@ -226,10 +230,19 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 - **Fort:** grauer, fein gemauerter Wehrturm auf einer achteckigen Bastion mit Zinnen, Gesimsbändern und Schießscharten. Oben steht ein **Schütze** in Besitzfarbe, darüber `15` oder `15+X` (im Nebel „?“). Auf einem Fort gibt es **keinen Helm**.
 - **Um den Anker bleibt Platz frei** von Deko, damit Fort, Helm und Monument immer gut sichtbar sind.
 
+### Steuerung, Regler-Drag-&-Drop, Routen & Karte (Upgrade nach M4)
+
+- Runden-Timer 1:30 als klare Uhr mit Fortschrittsbalken, letzte 10 s rot pulsierend.
+- Kartusche „Terra incognita“ entfernt.
+- Truppen-Regler in der Mitte → Drag & Drop aufs Ziel, × bricht ab (A49).
+- Routen über mehrere Felder, 1 Feld je Runde, Kampf-Stopp (A50, A51).
+- Forts 10 statt 15, Hauptstadt-Mauer bleibt 20.
+- Kompaktere Ansicht mit Zoom-Grenze und stärker variierende Gebietsgrößen (A52, A53).
+
 ### Spielbare Partie (Meilenstein 4)
 
 - **Start:** KIs setzen ihre Forts, du tippst 2 eigene Gebiete (nicht die Hauptstadt).
-- **Planung (30 s):** Rundenleiste oben mit Countdown, „Fertig“ und „Zurücksetzen“. Tippe Start, dann Ziel → Befehlskarte (− / + / Alle, ✓). Geplante Befehle als Pfeile mit Zahl in deiner Farbe.
+- **Planung (1:30):** Rundenleiste oben mit Uhr „m:ss“, „Fertig“ und „Zurücksetzen“. Tippe dein Gebiet → Regler in der Mitte → Truppen aufs Ziel ziehen (siehe A49). Geplante Befehle als Pfeile mit Zahl in deiner Farbe.
 - **Ausführung:** Ereignisse nacheinander: Helm marschiert, zwei Helme hauen sich auf den Kopf, Ergebnis „−4 / −2“ steigt auf, Eroberung mit Farbring und Umfärben der Karte, Rückzug, „… fällt!“. Zeitraffer-Knopf.
 - **Ende:** „Sieg!“ / „Niederlage“ mit „Weiter zuschauen“ und „Neues Spiel“.
 
@@ -248,7 +261,7 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
   - kleine Windrose im Nordosten;
   - vier Segelschiffe mit hellen Segeln, Wimpel und Bugwellen;
   - drei Anker mit Tau;
-  - Maßstab „Meilen“ und die Kartusche „Terra incognita“.
+  - Maßstab „Meilen“ (die Kartusche „Terra incognita“ ist seit dem Steuerungs-Upgrade entfernt).
   - Alles liegt außerhalb der Karte. Skizzen halten Abstand zum Schmuck.
 - **Bündiger Rand:** Der helle Nebelsaum am Kartenrand ist entfernt, ebenso der breite dunkle Innenrand der Karte und ein über die Ecken hinausragender Schattenstreifen. Übrig bleiben eine scharfe Tuschelinie genau auf der Kante und ein weicher Schatten, der der Kartenform folgt (`edgeShadow`). Die Umgebung liegt nur 1,5 mm unter der Kartenoberfläche.
 - **Steuerung unverändert geprüft:**
@@ -270,7 +283,7 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 - **Kamera:** feste schräge Neigung; 1 Finger verschiebt, 2 Finger drehen um 360° und zoomen (A27).
 - **Wolken:** nur außerhalb des Rahmens und unterhalb der Spielfläche, mit geprüftem Sicherheitsabstand (A33).
 - **Kein „?“ mehr:** Im Nebel steht einfach nichts, die Gebietsfarbe zeigt den Besitzer (A19).
-- **Plaketten:** Truppenzahl auf einer Plakette in Besitzfarbe mit Goldrand und cremefarbener Serifen-Ziffer. Forts zeigen eine geteilte Plakette `15 | +X` mit grauem Steinfeld für die feste Grundstärke. Ruhende Truppen tragen ein Pergament-Medaillon mit Mondsichel und „z z“.
+- **Plaketten:** Truppenzahl auf einer Plakette in Besitzfarbe mit Goldrand und cremefarbener Serifen-Ziffer. Forts zeigen eine geteilte Plakette `10 | +X` mit grauem Steinfeld für die feste Grundstärke. Ruhende Truppen tragen ein Pergament-Medaillon mit Mondsichel und „z z“.
 - **Bedienelemente:**
   - Titel und Panels als Pergamentkarten mit Messingrand und Serifenschrift.
   - Runde Knöpfe aus dunklem Holz mit Messingring.

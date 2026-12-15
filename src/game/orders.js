@@ -17,6 +17,7 @@
  *   - Bestätigte Befehle können nicht einzeln zurückgenommen werden.
  */
 import { getPlayer } from './state.js';
+import { isValidRoute } from './routes.js';
 
 /** Verfügbare (bewegbare) Truppen auf einem Feld für die Planung. */
 export function availableTroops(state, orders, playerId, from) {
@@ -29,7 +30,8 @@ export function availableTroops(state, orders, playerId, from) {
 }
 
 /**
- * Prüft einen Befehls-Entwurf { playerId, from, to, troops }.
+ * Prüft einen Befehls-Entwurf { playerId, from, to, troops, route? }.
+ * route (optional) = restlicher Weg ab `to` (Mehr-Felder-Ziel, je Runde 1 Feld).
  * @returns {{ ok: boolean, reason?: string, kind?: 'move' | 'attack' }}
  */
 export function validateOrder(state, orders, draft, config) {
@@ -45,6 +47,9 @@ export function validateOrder(state, orders, draft, config) {
     return { ok: false, reason: 'Nur auf direkt benachbarte Gebiete.' };
   }
   if (!Number.isInteger(troops) || troops < 1) return { ok: false, reason: 'Mindestens 1 Truppe wählen.' };
+  if (draft.route !== undefined && !isValidRoute(state, to, draft.route)) {
+    return { ok: false, reason: 'Ungültige Route.' };
+  }
   const kind = dst.owner === playerId ? 'move' : 'attack';
   if (kind === 'attack' && troops < config.minAttackTroops) {
     return { ok: false, reason: `Angriff braucht mindestens ${config.minAttackTroops} Truppe(n).` };
@@ -60,7 +65,9 @@ export function validateOrder(state, orders, draft, config) {
  * Befehl bestätigen (✓). Gibt eine NEUE Befehlsliste zurück.
  * orderSeq = nächste freie Nummer; placedAtMs = Zeitpunkt des Setzens.
  */
-export function addOrder(state, orders, draft, config) {
+export function addOrder(state, orders, draft, config, opts = {}) {
+  // clampTroops: weniger Truppen da als gewünscht (z. B. laufende Route) → so viele wie verfügbar
+  if (opts.clampTroops) draft = { ...draft, troops: Math.min(draft.troops, availableTroops(state, orders, draft.playerId, draft.from)) };
   const check = validateOrder(state, orders, draft, config);
   if (!check.ok) return { ok: false, reason: check.reason, orders };
   const orderSeq = orders.reduce((m, o) => Math.max(m, o.orderSeq), 0) + 1;
@@ -72,6 +79,7 @@ export function addOrder(state, orders, draft, config) {
     troops: draft.troops,
     placedAtMs: draft.placedAtMs ?? 0,
   };
+  if (draft.route && draft.route.length > 1) order.route = [...draft.route];
   return { ok: true, kind: check.kind, order, orders: [...orders, order] };
 }
 

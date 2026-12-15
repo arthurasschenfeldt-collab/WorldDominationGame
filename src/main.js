@@ -3,6 +3,7 @@
  * Meilenstein 4: spielbare Partie gegen 3 KIs. Den Ablauf (Forts, Planung, Ausführung,
  * Spielende) steuert src/ui/matchFlow.js; diese Datei verdrahtet nur alles.
  */
+import * as THREE from 'three';
 import { labelAngleFor } from './render/mapLabels.js';
 import { CONFIG } from './game/config.js';
 import { CIVILIZATIONS, getCiv } from './game/civilizations.js';
@@ -17,7 +18,8 @@ import { createTapPicker } from './ui/tapPicker.js';
 import { createTileInfo } from './ui/tileInfo.js';
 import { createDevPanel } from './ui/devPanel.js';
 import { createRoundBar } from './ui/roundBar.js';
-import { createOrderCard } from './ui/orderCard.js';
+import { createTroopPicker } from './ui/troopPicker.js';
+import { TILE_TOP, uvToLocal } from './render/layout3d.js';
 import { createEndScreen } from './ui/endScreen.js';
 import { createMatchFlow } from './ui/matchFlow.js';
 
@@ -67,9 +69,10 @@ function start() {
     onReset: () => flow.resetOrders(),
     onFast: () => flow.toggleFast(),
   });
-  const orderCard = createOrderCard(hud, {
-    onConfirm: (troops) => flow.confirmOrder(troops),
-    onCancel: () => flow.cancelOrder(),
+  const picker = createTroopPicker(hud, {
+    onHover: (x, y) => flow.hoverAt(x, y),
+    onDrop: (x, y, troops) => flow.dropAt(x, y, troops),
+    onCancel: () => flow.cancelPick(),
   });
   const endScreen = createEndScreen(hud, {
     onWatch: () => flow.watch(),
@@ -114,7 +117,9 @@ function start() {
     fx,
     walls: capitalWalls,
     roundBar,
-    orderCard,
+    picker,
+    pickAt: (x, y) => tapper.pick(x, y),
+    screenOf,
     endScreen,
     onRefresh: () => refreshUi(),
   });
@@ -153,11 +158,23 @@ function start() {
     });
     const me = getCiv(CONFIG.humanPlayer).shortName;
     status.textContent = `Runde ${state.round} · Du: ${me}${viewer !== CONFIG.humanPlayer ? ` · Ansicht: ${viewerName}` : ''}`;
-    if (orderCard.isOpen) tileInfo.show(null, null, false); // Befehlskarte hat Vorrang
+    if (picker.stage !== 'closed') tileInfo.show(null, null, false); // Truppen-Regler hat Vorrang
   }
 
   // Antippen → Ablauf (Fort setzen, Start/Ziel eines Befehls, sonst Info)
-  createTapPicker(canvas, () => rig.camera, board.group, painter.idAt, (id) => flow.tap(id));
+  const tapper = createTapPicker(canvas, () => rig.camera, board.group, painter.idAt, (id) => flow.tap(id));
+
+  /** Bildschirmposition (px) des Ankers eines Gebiets – Startpunkt der Truppen-Marke. */
+  const _v = new THREE.Vector3();
+  function screenOf(id) {
+    const a = state.map.territories[id].anchor;
+    const p = uvToLocal(a.u, a.v);
+    _v.set(p.x, TILE_TOP + 0.3, p.z);
+    board.group.localToWorld(_v);
+    _v.project(rig.camera);
+    const rect = canvas.getBoundingClientRect();
+    return { x: rect.left + (_v.x + 1) / 2 * rect.width, y: rect.top + (1 - _v.y) / 2 * rect.height };
+  }
 
   // --- Größe an Bildschirm / Drehung anpassen -------------------------------
   function resize() {
@@ -212,7 +229,7 @@ function start() {
     getCamera: () => rig.camera.position.toArray().map((n) => Math.round(n * 1000) / 1000),
     getPolar: () => rig.getPolar(), getDistance: () => rig.getDistance(), getLimits: () => rig.getLimits(),
     setState, wallAttack: (id) => capitalWalls.onAttack(id),
-    flow, tap: (id) => flow.tap(id), fx,
+    flow, tap: (id) => flow.tap(id), fx, picker, screenOf,
   };
   window.__gameStarted = true; // Signal an den Fehler-Banner-Wächter
 }

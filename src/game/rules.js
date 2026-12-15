@@ -9,6 +9,8 @@
  *      der Zweite muss es dann erobern.
  *      Ruhende Verteidiger kämpfen mit Malus (restingDefenseMultiplier), die Verlustchance je
  *      Mini-Runde ist begrenzt (combatChanceMin/Max), Übermacht-Niederlage → Rückzug.
+ *      Routen: Truppen gehen je Runde genau 1 Feld; nach friedlicher Ankunft wird der Rest in
+ *      state.routes gemerkt, nach einem Kampf endet die Route (Kampf-Stopp).
  *   2. Fällt eine Hauptstadt, scheidet ihr Besitzer sofort aus (Gebietsübergabe).
  *   3. Am Rundenende: Produktion, Ruhe-Zustand zurücksetzen, nächste Runde.
  *
@@ -89,10 +91,17 @@ function executeOrder(state, order, rng, config, events) {
 
   src.troops -= sent;
 
+  // Route: nach friedlicher Ankunft läuft der Rest nächste Runde weiter (1 Feld je Runde)
+  const rest = order.route && order.route.length > 1 ? order.route : null;
+  const continueRoute = (troops) => {
+    if (rest && troops > 0) state.routes.push({ playerId, at: to, troops, path: rest });
+  };
+
   if (dst.owner === playerId) {
     dst.troops += sent;
     dst.resting += sent;
-    events.push({ type: 'move', orderSeq, playerId, from, to, troops: sent });
+    events.push({ type: 'move', orderSeq, playerId, from, to, troops: sent, routeLeft: rest ? rest.length - 1 : 0 });
+    continueRoute(sent);
     return;
   }
 
@@ -108,7 +117,9 @@ function executeOrder(state, order, rng, config, events) {
     dst.owner = playerId;
     dst.troops = sent;
     dst.resting = sent;
-    events.push({ type: 'conquer', orderSeq, playerId, from, to, troops: sent, previousOwner, fought: false });
+    events.push({ type: 'conquer', orderSeq, playerId, from, to, troops: sent, previousOwner, fought: false,
+      routeLeft: rest ? rest.length - 1 : 0 });
+    continueRoute(sent);
   } else {
     // Übermacht-Regel: Wer mit Übermacht angreift (sent > Verteidigungsstärke) und trotzdem
     // Pech hat, verliert höchstens overwhelmLossMultiplier × Verteidigungsstärke und zieht sich zurück.
@@ -124,6 +135,7 @@ function executeOrder(state, order, rng, config, events) {
       type: 'battle', orderSeq, playerId, defender: previousOwner, from, to, sent, walls,
       defenders: dst.troops, restingDefenders: def.resting, effectiveDefenders: def.effective, overwhelm,
       ...result, defendersLeft,
+      routeStopped: !!rest, // Kampf-Stopp: eine Route endet nach einem Kampf immer
     });
     if (result.attackerWon) {
       dst.owner = playerId;
@@ -158,6 +170,7 @@ function executeOrder(state, order, rng, config, events) {
 export function resolveRound(state, orders, seed, config) {
   if (state.phase !== 'planning') throw new Error('resolveRound: falsche Phase ' + state.phase);
   const next = cloneState(state);
+  next.routes = []; // laufende Routen wurden zu Rundenbeginn zu Befehlen; neue entstehen bei Ankunft
   const events = [];
   const rng = mulberry32(seed);
 

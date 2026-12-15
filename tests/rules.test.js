@@ -275,10 +275,10 @@ test('Hauptstadt mit 0 Truppen hat trotzdem Mauer-Verteidiger', () => {
   const battle = events.find((e) => e.type === 'battle');
   assert(battle, 'kein Kampf');
   assertEqual(battle.walls, CONFIG.capitalWallStrength);
-  assertEqual(state.territories[cap].owner, 'rome', '3 Truppen dürfen 25 Mauern nicht überwinden');
+  assertEqual(state.territories[cap].owner, 'rome', '3 Truppen dürfen 20 Mauer-Soldaten nicht überwinden');
 });
 
-test('Fort mit 0 Truppen muss trotzdem erobert werden (15 Grundstärke)', () => {
+test('Fort mit 0 Truppen muss trotzdem erobert werden (Grundstärke 10)', () => {
   const s = planningState();
   const [a, b] = plainNeighborPair(s);
   setT(s, a, 'rome', 5);
@@ -287,7 +287,7 @@ test('Fort mit 0 Truppen muss trotzdem erobert werden (15 Grundstärke)', () => 
   const battle = events.find((e) => e.type === 'battle');
   assert(battle, 'kein Kampf');
   assertEqual(battle.walls, CONFIG.fortBaseStrength);
-  assertEqual(state.territories[b].owner, 'egypt', '5 Truppen dürfen 15 Grundstärke nicht überwinden');
+  assertEqual(state.territories[b].owner, 'egypt', '5 Truppen dürfen 10 Grundstärke nicht überwinden');
 });
 
 test('Fort-Grundstärke erholt sich nach dem Kampf und bleibt nach Eroberung bestehen', () => {
@@ -411,21 +411,30 @@ test('Gleiche Eingaben → gleiches Ergebnis; alter Zustand bleibt unverändert'
 });
 
 // ---------------------------------------------------------------------------
-group('Planungsphase (30 s)');
+group('Planungsphase (1:30)');
 
-test('Restzeit, Zeitpunkt der Befehle und Ablauf nach 30 s', () => {
+test('Runden-Timer steht auf 1:30 (90 s)', () => {
+  assertEqual(CONFIG.roundDurationSec, 90);
+  const plan = startPlanning(planningState(), 0);
+  assertEqual(timeLeftMs(plan, 0, CONFIG), 90000);
+  assertEqual(timeLeftMs(plan, 89999, CONFIG), 1);
+  assertEqual(timeLeftMs(plan, 95000, CONFIG), 0);
+});
+
+test('Restzeit, Zeitpunkt der Befehle und Ablauf nach Ende der Zeit', () => {
   const s = planningState();
   const [a, b] = plainNeighborPair(s);
   setT(s, a, 'rome', 5);
   setT(s, b, 'rome', 0);
   let plan = startPlanning(s, 10000);
-  assertEqual(timeLeftMs(plan, 20000, CONFIG), 20000);
+  assertEqual(timeLeftMs(plan, 20000, CONFIG), CONFIG.roundDurationSec * 1000 - 10000);
   const r = planOrder(s, plan, { playerId: 'rome', from: a, to: b, troops: 2 }, 12500, CONFIG);
   assert(r.ok, r.reason);
   assertEqual(r.order.placedAtMs, 2500);
   plan = r.plan;
-  assert(!planOrder(s, plan, { playerId: 'rome', from: a, to: b, troops: 1 }, 41000, CONFIG).ok, 'nach 30 s erlaubt');
-  assert(isPlanningOver(s, plan, 40000, CONFIG));
+  const end = 10000 + CONFIG.roundDurationSec * 1000;
+  assert(!planOrder(s, plan, { playerId: 'rome', from: a, to: b, troops: 1 }, end + 1000, CONFIG).ok, 'nach Ablauf erlaubt');
+  assert(isPlanningOver(s, plan, end, CONFIG));
 });
 
 test('„Fertig“ aller Spieler beendet die Planung; Zurücksetzen nur vor „Fertig“', () => {

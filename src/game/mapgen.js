@@ -61,6 +61,7 @@ function civOfQuadrant(su, sv) {
  */
 export function generateMap(config) {
   const rng = mulberry32(config.mapSeed * 9973 + 17);
+  const sizeVar = config.mapSizeVariation ?? 1; // stärkere Größenunterschiede (Gewichte × Faktor)
   const ph = Array.from({ length: 6 }, () => rng() * Math.PI * 2);
 
   // Verwirbelung, nur im gefalteten Viertel (|u|, |v|) ausgewertet → spiegelsymmetrisch
@@ -109,7 +110,7 @@ export function generateMap(config) {
     let bestD = Infinity;
     for (let i = 0; i < SEEDS.length; i++) {
       const s = SEEDS[i];
-      const d = (fu - s.u) ** 2 + (fv - s.v) ** 2 - s.w;
+      const d = (fu - s.u) ** 2 + (fv - s.v) ** 2 - s.w * sizeVar;
       if (d < bestD) { bestD = d; best = i; }
     }
     const k = SEEDS[best].kind;

@@ -34,7 +34,8 @@ style.css                Vollbild-Layout, Touch-Regeln, HUD, Panels, Fehler-Bann
 src/main.js              verbindet Config, Zustand, Szene, Kamera, Antippen, Panels, Render-Schleife
 
 src/game/                REINE Logik/Daten (kein Three.js, kein DOM, kein Math.random)
-  config.js              zentrale Spiel-/Balancing-Werte (u. a. capitalWallStrength 20, fortBaseStrength 15,
+  config.js              zentrale Spiel-/Balancing-Werte (u. a. roundDurationSec 90, capitalWallStrength 20,
+                         fortBaseStrength 10, mapSizeVariation, routeCostOwn/Foreign,
                          restingDefenseMultiplier 0.85, combatChanceMin/Max 0.05/0.95, overwhelmLossMultiplier 2,
                          humanPlayer, ai: Persönlichkeiten/Schwierigkeit/Klickzeiten) + view (u. a. view.anim)
                          (Kamera: fixedPolar, civAzimuthDeg je Zivilisation, min/maxCameraDistance; view.touch
@@ -58,6 +59,8 @@ src/game/                REINE Logik/Daten (kein Three.js, kein DOM, kein Math.r
   ai.js                  KI (3 Persönlichkeiten, Schwierigkeit aus config.ai): planAiOrders, planAllAiOrders,
                          aiPersonalities – nutzt addOrder, nur seedbarer Zufall
   replay.js              applyEvent(state, event) für die Schritt-für-Schritt-Anzeige, battleResultText
+  routes.js              Mehr-Felder-Routen: findRoute, routeDraft, isValidRoute, routeOrders (state.routes →
+                         Befehle; 1 Feld je Runde, Kampf-Stopp in rules.js)
   devTools.js            nur Test-Hilfen (setResting, adjustTroops, randomOrders)
 
 src/render/              Three.js-Darstellung
@@ -89,11 +92,12 @@ src/render/              Three.js-Darstellung
   helmets.js             realistische Helme (Galea, Nemes, korinthisch, Spangenhelm) + neutraler Marker,
                          helmetMaterial (metallisch), guardGeometry(owner) = gerüsteter Turmwächter
   markers.js             sync(state, visibleIds): Helme (nur >0 und sichtbar), Plaketten in Besitzfarbe mit Goldrand
-                         (Aufpoppen), Forts + Wächter mit geteilter Plakette „15 | +X“, Mond-Medaillon für Ruhe;
+                         (Aufpoppen), Forts + Wächter mit geteilter Plakette „10 | +X“, Mond-Medaillon für Ruhe;
                          im Nebel KEINE Anzeige (kein „?“)
   orderArrows.js         geschwungene Befehlspfeile mit Zahl: set([{from,to,troops,color}])
   battleFx.js            Animationen: march, battle (Kopfnüsse + „−4 / −2“), flash (Eroberung), toast, clear
   scene.js               Renderer, Licht, Umgebungsspiegelung (RoomEnvironment), baut alles zusammen
+  cameraLimits.js        zoomLimits/clampZoom als reine Rechnung (ohne Three.js, getestet)
   camera.js              eigener Kamera-Regler (keine MapControls, Werte aus config.view.camera): FESTE Neigung und
                          FESTE Blickrichtung je Zivilisation (setCivilization), KEINE Drehung/Kippung; 1 Finger
                          schiebt (Griffpunkt bleibt unter dem Finger), 2 Finger zoomen (Pinch), Neu-Verankerung bei
@@ -106,14 +110,14 @@ src/ui/                  DOM-Oberfläche
   tileInfo.js            Info-Karte zum gewählten Gebiet (nebel-bewusst), Linien-Icons je Zeile
   matchFlow.js           Ablauf der Partie: Forts setzen → Planung (Timer, Befehle) → Ausführung (Ereignisse
                          animiert) → Ende/Zuschauen; tap(id), tick(t), newGame(), watch()
-  roundBar.js            Rundenleiste oben: Phase, Hinweis, Countdown, „Fertig“, „Zurücksetzen“, „Zeitraffer“
-  orderCard.js           Befehlskarte: − / + / Alle, ✓, Verteidigung des Ziels
+  roundBar.js            Rundenleiste oben: Phase, Hinweis, Uhr m:ss (formatClock), „Fertig“, „Zurücksetzen“, „Zeitraffer“
+  troopPicker.js         Truppen-Regler in der Mitte (Slider, − / +, Hälfte, Alle) → Drag & Drop aufs Ziel, × bricht ab
   endScreen.js           Sieg/Niederlage mit „Weiter zuschauen“ / „Neues Spiel“
   devPanel.js            🧪 Vorschau-Panel (Ansicht wechseln, Planung sofort beenden, Schlaf, Truppen, Neues Spiel)
 
 tests/                   harness.js (Mini-Test-Runner), helpers.js, map.test.js, rules.test.js, ai.test.js,
-                         architecture.test.js
-docs/GAME_DESIGN.md      Spielregeln, Annahmen (A1–A49), Darstellung, Roadmap
+                         routes.test.js, ui.test.js (Timer, Zoom, Regler), architecture.test.js
+docs/GAME_DESIGN.md      Spielregeln, Annahmen (A1–A53), Darstellung, Roadmap
 vendor/                  später: Three.js lokal für die Offline-PWA
 ```
 
@@ -128,7 +132,7 @@ vendor/                  später: Three.js lokal für die Offline-PWA
 - **Darstellungs-Werte** (Kamera, Licht, Himmel) stehen in `CONFIG.view` – dort anpassen, nicht im Render-Code.
 - **Höhen:** Alles, was auf der Karte steht, nutzt `TILE_TOP + terrain.heightAt(u, v)`. Gelände ist rein optisch.
 - **Kampfstärke:** Im Kampf zählt `defenseOf().effective` (ruhende mit Malus), Verluste treffen die echten `troops`.
-- **Fort-Regel:** `troops` sind immer bewegliche Truppen. Die feste Grundstärke kommt nur über `defenseOf()` (Hauptstadt 20 = `capitalWallStrength`, Fort 15) in den Kampf und steht nie in `troops`.
+- **Fort-Regel:** `troops` sind immer bewegliche Truppen. Die feste Grundstärke kommt nur über `defenseOf()` (Hauptstadt 20 = `capitalWallStrength`, Fort 10 = `fortBaseStrength`) in den Kampf und steht nie in `troops`.
 - **Performance:** Wiederkehrendes als InstancedMesh, Modelle mit `mergeParts` verschmelzen, Pixelratio ≤ 2, nur 1 schattenwerfendes Licht. Karten-Textur nur bei Besitzwechsel neu malen (~1 Mio. Pixel).
 - **Besitzwechsel:** main.js ruft `painter.paint(owners)` und `decorations.recolor(owners, CIV_COLORS)` gemeinsam auf.
 - **Feste Perspektive:** Es gibt keine Drehung und kein Kippen. `main.applyPerspective(civ)` setzt Kamera
@@ -142,7 +146,9 @@ vendor/                  später: Three.js lokal für die Offline-PWA
 - **Partie-Ablauf:** Nur `matchFlow.js` entscheidet über Phasen. Er ruft Regeln (`planOrder`, `resolveRound`,
   `planAllAiOrders`) und zeigt Ereignisse über `applyEvent` + `fx`/`arrows`. Am Ende jeder Ausführung wird immer
   der echte Endzustand aus `resolveRound` übernommen.
-- `window.__game` (getState/select/getSelected/getViewer/idAt/getAzimuth/getCamera/getPolar/getDistance/getLimits/setState/wallAttack/flow/tap/fx) ist nur für Browser-Tests gedacht.
+- **Befehle des Menschen:** Antippen → `troopPicker` (Regler) → Ziehen → `flow.dropAt` → `routeDraft` + `planOrder`
+  (1. Schritt + `route`). Laufende Routen (`state.routes`) setzt `startRound` über `routeOrders` automatisch.
+- `window.__game` (getState/select/getSelected/getViewer/idAt/getAzimuth/getCamera/getPolar/getDistance/getLimits/setState/wallAttack/flow/tap/fx/picker/screenOf) ist nur für Browser-Tests gedacht.
 - **Gesten testen:** Playwright + CDP `Input.dispatchTouchEvent` mit mehreren Touch-Punkten. Die Kameraposition je Schritt über `__game.getCamera()` aufzeichnen und auf Sprünge prüfen.
 
 ## Testen ohne Computer
@@ -227,6 +233,10 @@ vendor/                  später: Three.js lokal für die Offline-PWA
     Hinterland, gebündelte Angriffe), 3 Persönlichkeiten, Schwierigkeit in config.ai.
   - Ausführphase animiert (Marsch, Kopfnüsse, „−4 / −2“, Farbring, Rückzug, Fall), Zeitraffer, Nebel-bewusst.
   - Sieg/Niederlage, „Weiter zuschauen“. `tests.html` mit 69 Tests.
+
+- **Steuerungs-Upgrade nach M4 abgeschlossen:** Timer 1:30 (Uhr m:ss), „Terra incognita“ entfernt, Truppen-Regler
+  in der Mitte + Drag & Drop + ×, Routen über mehrere Felder (1 Feld je Runde, Kampf-Stopp), Forts 10, Zoom-Grenze
+  (13 / Hochformat 20), kompakter Außenbereich, stärker variierende Gebietsgrößen. `tests.html` mit 81 Tests.
 
 ## Nächste Session: Meilenstein 5 – Zufallsereignisse
 Siehe `docs/GAME_DESIGN.md` Kapitel 10 (`src/game/events.js`, höchstens 1 Ereignis pro Runde nach der Ausführung).

@@ -165,7 +165,8 @@ test('Ein drittes Fort ist nicht erlaubt', () => {
   assert(!canPlaceFort(s, 'rome', base[2]).ok, 'drittes Fort erlaubt');
 });
 
-test('Fort hat feste Grundstärke 15 (+ bewegliche Truppen)', () => {
+test('Fort hat feste Grundstärke 10 (+ bewegliche Truppen)', () => {
+  assertEqual(CONFIG.fortBaseStrength, 10);
   const s = autoPlaceAllForts(createInitialState(CONFIG), CONFIG);
   const fort = s.territories.find((t) => t.owner === 'rome' && t.fort);
   const d = defenseOf(s, fort.id, CONFIG);
@@ -178,7 +179,7 @@ test('Truppen über der Grundstärke ziehen normal aus dem Fort', () => {
   const s = autoPlaceAllForts(createInitialState(CONFIG), CONFIG);
   const fort = s.territories.find((t) => t.owner === 'rome' && t.fort && t.troops > 0);
   const to = s.map.territories[fort.id].neighbors[0];
-  assertEqual(availableTroops(s, [], 'rome', fort.id), fort.troops, 'alle Truppen über 15 verfügbar');
+  assertEqual(availableTroops(s, [], 'rome', fort.id), fort.troops, 'alle Truppen über der Grundstärke 10 verfügbar');
   const res = validateOrder(s, [], { playerId: 'rome', from: fort.id, to, troops: fort.troops }, CONFIG);
   assert(res.ok, res.reason);
   assert(!validateOrder(s, [], { playerId: 'rome', from: fort.id, to, troops: fort.troops + 1 }, CONFIG).ok,

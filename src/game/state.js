@@ -11,6 +11,7 @@
  *                troops = bewegliche Truppen; Forts/Hauptstadt haben zusätzlich eine
  *                feste Grundstärke (siehe defenseOf)
  *   winner, eliminated: [{ player, by, round }]
+ *   routes:      [{ playerId, at, troops, path }]  laufende Mehr-Felder-Routen (siehe routes.js)
  * }
  *
  * Alle Funktionen geben einen NEUEN Zustand zurück (der alte bleibt unverändert).
@@ -96,6 +97,7 @@ export function createInitialState(config, seed = config.defaultSeed) {
     territories,
     winner: null,
     eliminated: [],
+    routes: [],   // laufende Mehr-Felder-Routen: [{ playerId, at, troops, path: [at, …, Ziel] }]
   };
 }
 

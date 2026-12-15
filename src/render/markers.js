@@ -4,7 +4,7 @@
  *   Normales Gebiet, Truppen sichtbar, > 0  → 3D-Helm + Truppen-Plakette
  *   Normales Gebiet, Truppen sichtbar, = 0  → nichts (nur Besitzfarbe der Karte)
  *   Truppen NICHT sichtbar (Nebel)          → nichts (kein Helm, keine Zahl) – nur Besitzfarbe
- *   Fort                                    → Bastion + Wächter; Plakette „15 | +X“ nur wenn sichtbar
+ *   Fort                                    → Bastion + Wächter; Plakette „10 | +X“ (Grundstärke aus config) nur wenn sichtbar
  *   Ruhende Truppen (sichtbar)              → Mond-Medaillon „z z“ über dem Helm, Helm kippt schläfrig
  *
  * Plaketten im historischen Brettspiel-Stil: Besitzfarbe, feiner Goldrand,
@@ -83,7 +83,7 @@ function numberText(ctx, text, cx, cy, size, color = '#fff6e2') {
 
 /**
  * Truppen-Plakette.
- * @param {object} opts { troops, color, fortBase }  fortBase > 0 → Fort-Plakette „15 | +X“
+ * @param {object} opts { troops, color, fortBase }  fortBase > 0 → Fort-Plakette „10 | +X“ (Grundstärke aus config)
  */
 function drawBadge(canvas, { troops, color, fortBase = 0 }) {
   const ctx = canvas.getContext('2d');
@@ -269,7 +269,7 @@ export function createMarkers(mapData, capitalTop, terrain) {
         m.mode = 'none';
       }
 
-      // Plakette: Truppen (Helm) bzw. „15 | +X“ (Fort) – nur wenn sichtbar
+      // Plakette: Truppen (Helm) bzw. „10 | +X“ (Grundstärke aus config) (Fort) – nur wenn sichtbar
       const showLabel = seen && (m.mode === 'helmet' || m.mode === 'fort');
       const fortBase = m.mode === 'fort' ? CONFIG.fortBaseStrength : 0;
       const key = `${m.type}:${t.troops}:${fortBase}`;

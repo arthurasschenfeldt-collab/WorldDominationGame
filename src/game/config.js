@@ -12,6 +12,8 @@ export const CONFIG = Object.freeze({
   // --- Karte -------------------------------------------------------------
   mapSeed: 7,                // fester Startwert für die Gebietsformen (gleiche Karte bei jedem Spiel)
   mapGridResolution: 128,    // Raster, auf dem Flächen/Nachbarn der Gebiete berechnet werden
+  mapSizeVariation: 1.8,     // verstärkt die Größenunterschiede der Gebiete (Gewichte × Faktor; Reihenfolge
+                             // groß/klein und Spiegelsymmetrie bleiben gleich, 1 = bisherige Karte)
   playerCount: 4,            // 4 Zivilisationen, je eine feste Ecke
   baseTerritories: 7,        // Start-Base je Spieler inkl. Hauptstadt (Info, ergibt sich aus der Karte)
 
@@ -28,7 +30,8 @@ export const CONFIG = Object.freeze({
 
   // --- Befestigungen -----------------------------------------------------
   fortsPerPlayer: 2,         // jeder Spieler platziert 2 Forts
-  fortBaseStrength: 15,      // feste Grund-Verteidigung eines Forts (statisch, erholt sich nach jedem Kampf)
+  fortBaseStrength: 10,      // feste Grund-Verteidigung eines Forts (statisch, erholt sich nach jedem Kampf)
+                             // = „fortBaseDefense“: 10 Grundverteidiger bleiben stehen, alle troops sind beweglich
   capitalWallStrength: 20,   // Hauptstadt-Mauer: 20 Soldaten Befestigung je Kampf (statisch, erholt sich)
 
   // --- Kampf -------------------------------------------------------------
@@ -41,7 +44,12 @@ export const CONFIG = Object.freeze({
                                   // der Rest zieht sich zurück (und ruht)
 
   // --- Rundenablauf ------------------------------------------------------
-  roundDurationSec: 30,      // Planungsphase in Sekunden
+  roundDurationSec: 90,      // Planungsphase in Sekunden (1:30; später im Menü wählbar)
+
+  // --- Routen (Mehr-Felder-Ziele) ------------------------------------------
+  // Truppen laufen je Runde genau 1 Feld entlang ihrer Route; nach einem Kampf endet die Route.
+  routeCostOwn: 1,           // Wegkosten durch eigenes Gebiet (Routensuche)
+  routeCostForeign: 3,       // Wegkosten durch fremdes/neutrales Gebiet (dort muss gekämpft werden)
   maxRounds: 200,            // (Annahme) Sicherheitsgrenze gegen Endlosspiele
 
   // --- KI (Meilenstein 4, src/game/ai.js) ---------------------------------
@@ -95,9 +103,10 @@ export const CONFIG = Object.freeze({
       // Blick schräg über das Brett auf die Gegner. Kein Drehen während der Partie.
       civAzimuthDeg: Object.freeze({ rome: -135, egypt: 135, greece: -45, babylon: 45 }),
       minCameraDistance: 3.2,   // nächster Zoom (nicht in Figuren/Boden hinein)
-      maxCameraDistance: 24,    // harte Obergrenze beim Rauszoomen (3D-Einheiten)
-      maxZoomOut: 1.15,      // zusätzlich: höchstens Faktor × „ganzes Brett passt“ (je Bildschirmform)
-      startZoom: 0.85,       // Start-Abstand = Faktor × „ganzes Brett passt“
+      maxCameraDistance: 13,    // harte Obergrenze beim Rauszoomen (3D-Einheiten) – nicht zu weit weg
+      maxCameraDistancePortrait: 20, // dasselbe im Hochformat (Handy): Karte steht quer, braucht etwas mehr Abstand
+      maxZoomOut: 1.0,       // zusätzlich: höchstens Faktor × „ganzes Brett passt“ (je Bildschirmform)
+      startZoom: 0.78,       // Start-Abstand = Faktor × „ganzes Brett passt“ (Karte füllt den Bildschirm)
       startShiftToOwn: 0.7,   // Startblick um so viele Einheiten zur eigenen Seite verschoben (eigene Hauptstadt gut sichtbar)
       targetY: 0.55,         // Blickpunkt über der Karte → Brett liegt tiefer im Bild
       boundingRadius: 5.2,   // Radius einer Kugel um die Karte
@@ -151,21 +160,20 @@ export const CONFIG = Object.freeze({
     }),
     // Umgebung rund um die Karte: „unerkundetes Land“ im Stil historischer Seekarten (Sepia/Dunkelbraun)
     surroundings: Object.freeze({
-      size: 46,              // Seitenlänge der bemalten Umgebungsfläche (3D-Einheiten)
+      size: 22,              // Seitenlänge der bemalten Umgebungsfläche (3D-Einheiten) – kompakter Außenbereich
       paper: 0x9a7a52,       // warmes, historisches Dunkelbraun (Grundton der Umgebung)
       ink: 0x2b1a0e,         // dunkle Sepia-Tinte für Skizzen und Kartenschmuck
       gold: 0xd0a254,        // Gold-Akzente (Windrosen-Spitzen)
       sail: 0xe6d6b0,        // helle Segel / Kartusche (Pergamentton)
       haze: 0x8c6f4c,        // Dunst in der Ferne (passt zum Dunkelbraun)
-      fogNear: 24,           // ab hier verblasst die Umgebung im Dunst …
-      fogFar: 70,            // … bis sie hier ganz im Dunst verschwindet
+      fogNear: 14,           // ab hier verblasst die Umgebung im Dunst …
+      fogFar: 34,            // … bis sie hier ganz im Dunst verschwindet
       cloudDrift: 0.004,     // Zuggeschwindigkeit der Nebelschwaden über dem unerkundeten Land
       mistOpacity: 0.3,      // Deckkraft der Nebelschwaden (dezent)
       sketchCount: 380,      // Anzahl kleiner Landschafts-Skizzen (ruhig halten!)
       edgeShadow: 0.18,      // weicher Schatten direkt außerhalb des Kartenrands (3D-Einheiten)
       // Kartenschmuck (Positionen in 3D-Einheiten, Karte reicht von −3.5 bis +3.5)
       ornaments: Object.freeze([
-        { type: 'cartouche', x: 0, z: -5.0, w: 4.2, text: 'Terra incognita' },
         { type: 'rose', x: -5.8, z: 4.4, r: 1.05, rhumb: true },
         { type: 'rose', x: 6.7, z: -5.8, r: 0.8 },
         { type: 'ship', x: 5.7, z: 1.3, s: 0.55, flip: true },

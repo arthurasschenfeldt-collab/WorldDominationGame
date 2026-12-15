@@ -1,5 +1,5 @@
 /*
- * Rundenleiste (oben in der Mitte): Phase, Hinweis, 30-s-Countdown und die Knöpfe
+ * Rundenleiste (oben in der Mitte): Phase, Hinweis, Countdown (m:ss, Standard 1:30) und die Knöpfe
  * „Fertig“, „Runde zurücksetzen“ und „Zeitraffer“ (Ausführphase).
  * Die Leiste verändert keinen Spielzustand, sie meldet nur Klicks an den Ablauf.
  */
@@ -9,6 +9,12 @@ const ICON = {
   reset: '<path d="M5 12a7 7 0 1 0 2.1-5"/><path d="M5 4v4h4"/>',
   fast: '<path d="M4 6l7 6-7 6zM12 6l7 6-7 6z"/>',
 };
+/** Millisekunden → „m:ss“ (aufgerundet auf ganze Sekunden), z. B. 90000 → „1:30“. */
+export function formatClock(ms) {
+  const sec = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+}
+
 const svg = (name) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
 
 /**
@@ -20,10 +26,14 @@ export function createRoundBar(root, actions) {
   bar.id = 'round-bar';
   bar.className = 'panel';
 
+  // Countdown als klare Uhr „1:30“ mit dünnem Fortschrittsbalken darunter
   const timer = document.createElement('div');
   timer.className = 'round-bar__timer';
   const timerText = document.createElement('span');
-  timer.append(timerText);
+  timerText.className = 'round-bar__clock';
+  const timerTrack = document.createElement('i');
+  timerTrack.className = 'round-bar__track';
+  timer.append(timerText, timerTrack);
 
   const texts = document.createElement('div');
   texts.className = 'round-bar__texts';
@@ -59,9 +69,9 @@ export function createRoundBar(root, actions) {
     const hasTimer = s.timeLeftMs !== null && s.timeLeftMs !== undefined;
     timer.hidden = !hasTimer;
     if (hasTimer) {
-      timerText.textContent = String(Math.ceil(s.timeLeftMs / 1000));
+      timerText.textContent = formatClock(s.timeLeftMs);
       timer.style.setProperty('--left', String(Math.max(0, s.timeLeftMs / s.totalMs)));
-      timer.classList.toggle('is-urgent', s.timeLeftMs < 6000);
+      timer.classList.toggle('is-urgent', s.timeLeftMs < 10000);
     }
     ready.hidden = !s.canReady;
     reset.hidden = !s.canReset;

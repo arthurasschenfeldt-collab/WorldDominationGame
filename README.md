@@ -19,8 +19,9 @@ im Stil alter Strategiekarten, realistische Helme und gerüstete Turmwächter, f
 Spielregeln und Roadmap: [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md).
 
 ## Bedienung
-- **Spielen:** Zuerst 2 eigene Gebiete antippen (Forts). Dann in jeder Runde (30 s): eigenes Gebiet antippen,
-  Nachbargebiet antippen, Truppen wählen, ✓. Mit „Fertig“ startet die Runde sofort.
+- **Spielen:** Zuerst 2 eigene Gebiete antippen (Forts). Dann in jeder Runde (1:30): eigenes Gebiet antippen,
+  im Regler die Truppenzahl wählen, „Weiter“ und die Marke aufs Ziel ziehen (auch weiter weg: die Truppen laufen
+  dann 1 Feld pro Runde). × bricht ab. Mit „Fertig“ startet die Runde sofort.
 - **1 Finger:** Karte verschieben
 - **2 Finger:** zoomen (mit festen Grenzen)
 - **Tippen:** Gebiet auswählen (Info-Karte unten links)

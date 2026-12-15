@@ -3,7 +3,7 @@
  * gerade ausgeführte Befehl (Ausführphase). Jeder Pfeil trägt eine kleine Zahl.
  *
  * API: createOrderArrows(mapData, terrain) → { group, set(list), update(t) }
- *   list = [{ from, to, troops, color }]
+ *   list = [{ from, to, troops, color, ghost? }]  ghost = blasser Rest einer Route (ohne Zahl)
  * Es gibt nur wenige Pfeile → einfache Einzel-Meshes, Neuaufbau nur bei set().
  */
 import * as THREE from 'three';
@@ -78,20 +78,22 @@ export function createOrderArrows(mapData, terrain) {
       const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
       const color = new THREE.Color(o.color);
       const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.55, emissive: color, emissiveIntensity: 0.25 });
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.04, 8), mat);
+      if (o.ghost) { mat.transparent = true; mat.opacity = 0.6; mat.depthWrite = false; }
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, o.ghost ? 0.03 : 0.04, 8), mat);
       // Pfeilspitze in Flugrichtung am Ende
       const head = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.22, 12), mat.clone());
       const tangent = curve.getTangent(1);
       head.position.copy(end).addScaledVector(tangent, 0.06);
       head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
       const label = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: labelTexture(String(o.troops), o.color), depthTest: false, transparent: true,
+        map: labelTexture(o.ghost ? '' : String(o.troops), o.color), depthTest: false, transparent: true,
       }));
+      label.visible = !o.ghost;
       label.renderOrder = 5;
       label.layers.set(SPRITE_LAYER);
       label.position.copy(curve.getPoint(0.5)).add(new THREE.Vector3(0, 0.1, 0));
       label.scale.set(0.44, 0.22, 1);
-      for (const m of [tube, head]) { m.castShadow = true; m.raycast = () => {}; }
+      for (const m of [tube, head]) { m.castShadow = !o.ghost; m.raycast = () => {}; }
       group.add(tube, head, label);
       items.push({ tube, head, label, phase: items.length * 0.7 });
     }

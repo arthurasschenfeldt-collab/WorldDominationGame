@@ -46,7 +46,7 @@ test('Klickzeiten: Aggressiv früh, Vorsichtig spät', () => {
   assert(times('greece').every((t) => t > 0.45 * total), 'vorsichtig ' + times('greece'));
 });
 
-test('Fort-Truppen greifen an (die 15 Grundstärke ist nicht in troops)', () => {
+test('Fort-Truppen greifen an (die Grundstärke 10 ist nicht in troops)', () => {
   const s = planningState();
   const [a, b] = plainNeighborPair(s);
   for (const t of s.territories) setT(s, t.id, t.owner === 'egypt' ? 'egypt' : null, 0);

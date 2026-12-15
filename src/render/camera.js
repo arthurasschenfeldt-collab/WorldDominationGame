@@ -21,6 +21,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../game/config.js';
 import { TILE_TOP } from './layout3d.js';
+import { zoomLimits, clampZoom } from './cameraLimits.js';
 
 const C = CONFIG.view.camera;
 const DEG = Math.PI / 180;
@@ -55,7 +56,7 @@ export function createCameraRig(canvas, boardSize) {
   function clampAll() {
     target.x = THREE.MathUtils.clamp(target.x, -panLimit, panLimit);
     target.z = THREE.MathUtils.clamp(target.z, -panLimit, panLimit);
-    distance = THREE.MathUtils.clamp(distance, C.minCameraDistance, maxDistance);
+    distance = clampZoom(distance, { min: C.minCameraDistance, max: maxDistance });
   }
 
   function computeFitDistance(aspect) {
@@ -183,7 +184,7 @@ export function createCameraRig(canvas, boardSize) {
     camera.aspect = width / Math.max(height, 1);
     camera.updateProjectionMatrix();
     fitDistance = computeFitDistance(camera.aspect);
-    maxDistance = Math.max(C.minCameraDistance, Math.min(C.maxCameraDistance, fitDistance * C.maxZoomOut));
+    maxDistance = zoomLimits(fitDistance, C, camera.aspect).max;
     clampAll();
     applyCamera();
   }

@@ -5,7 +5,7 @@ import { group, test, assert } from './harness.js';
 
 const GAME_FILES = [
   'civilizations.js', 'combat.js', 'config.js', 'devTools.js', 'mapgen.js', 'names.js',
-  'orders.js', 'rng.js', 'round.js', 'rules.js', 'state.js', 'visibility.js', 'ai.js', 'replay.js',
+  'orders.js', 'rng.js', 'round.js', 'rules.js', 'state.js', 'visibility.js', 'ai.js', 'replay.js', 'routes.js',
 ];
 
 group('Architektur');
