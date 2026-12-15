@@ -12,6 +12,7 @@
  */
 import { mulberry32 } from '../game/rng.js';
 import { waterDepth } from './water.js';
+import { mapLabels } from './mapLabels.js';
 
 const GRID = 256;             // Auflösung des Höhenrasters
 const MAX_HEIGHT = 0.5;
@@ -73,6 +74,7 @@ export function createTerrain(gen, mapData) {
     }
   }
   const anchors = mapData.territories.map((t) => ({ u: t.anchor.u, v: t.anchor.v, r: t.capitalOf ? 0.2 : 0.085 }));
+  const labels = mapLabels(mapData); // unter Namen bleibt das Gelände flach
 
   // --- 2) Rohe Höhenfunktion ------------------------------------------------------
   function rawHeight(u, v) {
@@ -96,6 +98,12 @@ export function createTerrain(gen, mapData) {
     for (const a of anchors) {
       const d = Math.hypot(u - a.u, v - a.v);
       if (d < a.r * 1.8) flat = Math.min(flat, smooth(a.r * 0.6, a.r * 1.8, d));
+    }
+    for (const l of labels) {
+      const dx = Math.max(0, Math.abs(u - l.u) - l.halfW);
+      const dy = Math.max(0, Math.abs(v - l.v) - l.halfH);
+      const d = Math.hypot(dx, dy);
+      if (d < 0.05) flat = Math.min(flat, smooth(0.005, 0.05, d));
     }
     flat *= smooth(-0.005, 0.05, -waterDepth(u, v));
     flat *= smooth(0, 0.07, 1 - Math.max(fu, fv));

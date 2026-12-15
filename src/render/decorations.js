@@ -16,6 +16,7 @@ import { biomeOf } from './biomes.js';
 import { waterDepth, RIVERS, BAYS, riverPoint } from './water.js';
 import { TILE_TOP, uvToLocal } from './layout3d.js';
 import { addCities } from './cities.js';
+import { mapLabels, onLabel } from './mapLabels.js';
 
 const MIN_GAP = 0.045;      // Mindestabstand zwischen Deko-Gruppen (normiert)
 const FREE_ANCHOR = 0.085;  // frei um den Anker (normiert)
@@ -65,8 +66,26 @@ export function createDecorations(gen, mapData, terrain) {
     }
   }
 
-  /** Einzelnes Modell auf Geländehöhe. Gebäude werden rechtwinklig gedreht. */
+  // --- Lesbarkeits-Regel: wo darf Deko stehen? --------------------------------------
+  // Nie auf Gebietsnamen, nie nah an Grenzen, nie an Ankern (Helme, Forts, Zahlen),
+  // nie in Hauptstädten (dort baut cities.js), nie im Wasser.
+  const labels = mapLabels(mapData);
+  const capitals = new Set(mapData.territories.filter((t) => t.capitalOf).map((t) => t.id));
+  const borderCells = (u, v) => {
+    const x = Math.min(N - 1, Math.max(0, Math.floor((u + 1) / 2 * N)));
+    const y = Math.min(N - 1, Math.max(0, Math.floor((v + 1) / 2 * N)));
+    return gen.distance[y * N + x];
+  };
+  const isFree = (u, v) => Math.abs(u) < 0.97 && Math.abs(v) < 0.97
+    && borderCells(u, v) >= 2
+    && !onLabel(labels, u, v)
+    && waterDepth(u, v) < -0.02
+    && !capitals.has(gen.locate(u, v))
+    && mapData.territories.every((t) => Math.hypot(t.anchor.u - u, t.anchor.v - v) >= FREE_ANCHOR);
+
+  /** Einzelnes Modell auf Geländehöhe (nur auf freien Flächen). Gebäude rechtwinklig gedreht. */
   const put = (type, u, v, rng, opts = {}) => {
+    if (!isFree(u, v)) return;
     const p = uvToLocal(u, v);
     const isBuilding = /house|House|cottage|Temple|temple|villa|barn|Tower/.test(type);
     props.add(type, p.x, groundY(u, v) - 0.004, p.z, {
@@ -174,10 +193,41 @@ export function createDecorations(gen, mapData, terrain) {
     }
   }
 
+  // Zusätzliche kleine Busch-/Baumgruppen auf freien Flächen (ruhige Füllung)
+  const frng = mulberry32(1618);
+  for (const t of mapData.territories) {
+    if (t.capitalOf) continue;
+    const extra = Math.round(t.area * 70);
+    for (let k = 0; k < extra && cells[t.id].length; k++) {
+      const c = cells[t.id][Math.floor(frng() * cells[t.id].length)];
+      cluster(['bush', 'bush', 'roundTree', 'rock'], c.u, c.v, frng, 0.018, 2 + Math.floor(frng() * 2));
+    }
+  }
+
+  // Uferdetails: Schilf und kleine Steine entlang der Flüsse
+  const srng = mulberry32(4711);
+  for (const river of RIVERS) {
+    for (let k = 0.04; k < 1; k += 0.045) {
+      const p = riverPoint(river, k);
+      const nu = -Math.sin(p.angle);
+      const nv = Math.cos(p.angle);
+      const side = srng() < 0.5 ? -1 : 1;
+      const off = river.width / 2 + 0.028;
+      put(srng() < 0.65 ? 'reeds' : 'rock', p.u + nu * off * side, p.v + nv * off * side, srng, { s: 0.7 + srng() * 0.4 });
+    }
+    // Zwei Steinbrücken quer über den Fluss (nicht auf Namen)
+    for (const k of [0.32, 0.66]) {
+      const p = riverPoint(river, k);
+      if (onLabel(labels, p.u, p.v, 0.03)) continue;
+      const l = uvToLocal(p.u, p.v);
+      props.add('bridge', l.x, TILE_TOP - 0.004, l.z, { ry: -(p.angle + Math.PI / 2), s: 1 });
+    }
+  }
+
   // Boote auf Flüssen und in der Bucht
   const brng = mulberry32(31337);
   for (const river of RIVERS) {
-    for (const k of [0.15, 0.45, 0.78]) {
+    for (const k of [0.15, 0.5, 0.82]) {
       const p = riverPoint(river, k);
       const l = uvToLocal(p.u, p.v);
       props.add('boat', l.x, TILE_TOP - 0.004, l.z, { ry: -p.angle + (brng() < 0.5 ? Math.PI : 0), s: 1 });

@@ -18,8 +18,8 @@ import { CIV_COLORS } from './palette.js';
 import { TILE_TOP, uvToLocal } from './layout3d.js';
 import { CONFIG } from '../game/config.js';
 
-const HELMET_SCALE = 0.33;
-const GUARD_SCALE = 0.3;
+const HELMET_SCALE = 0.3;
+const GUARD_SCALE = 0.27;
 const HOVER = 0.24;           // Schwebehöhe des Helms über der Karte
 const POP_TIME = 0.55;        // Dauer der Aufpopp-Animation (s)
 export const SPRITE_LAYER = 1;

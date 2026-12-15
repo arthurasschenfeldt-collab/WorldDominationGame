@@ -5,7 +5,7 @@
  *   1. Gelände mit Hügeln/Bergen (terrain.js), bemalt mit der historischen
  *      Karte (mapPainter.js); das ausgewählte Gebiet leuchtet pulsierend
  *   2. dünne Kartenplatte darunter
- *   3. Rahmen aus dunklem Nussholz mit Goldeinlage, Messing-Eckbeschlägen
+ *   3. flacher Rahmen (kaum höher als die Karte) aus dunklem Nussholz mit Goldeinlage, Messing-Eckbeschlägen
  *      und einem Kompass-Medaillon an der Südkante
  *   4. dünne Bodenplatte – darunter schweben nur noch Wolken (clouds.js)
  *
@@ -16,7 +16,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { BOARD_SIZE, TILE_TOP, HALF } from './layout3d.js';
 
 const FRAME_W = 0.24;      // Breite des Holzrahmens
-const FRAME_H = 0.2;       // Höhe des Rahmens (oben leicht über der Karte)
+const FRAME_H = 0.025;     // Rahmen nur minimal über der Karte → verdeckt keine Randgebiete
 const BOTTOM = -0.16;      // Unterkante des Bretts
 
 const COLORS = {
@@ -29,7 +29,7 @@ const COLORS = {
 };
 
 function mat(color, extra = {}) {
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0, ...extra });
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, ...extra });
 }
 
 /** Dünne Kartenplatte (Oberseite wird vom Gelände verdeckt). */
@@ -75,9 +75,9 @@ function createTerrainMesh(painter, terrain) {
 function createFrame() {
   const group = new THREE.Group();
   group.name = 'frame';
-  const wood = mat(COLORS.wood, { roughness: 0.6 });
-  const inlay = mat(COLORS.gold, { roughness: 0.35, metalness: 0.6 });
-  const brass = mat(COLORS.brass, { roughness: 0.4, metalness: 0.7 });
+  const wood = mat(COLORS.wood, { roughness: 0.88 });
+  const inlay = mat(COLORS.gold, { roughness: 0.55, metalness: 0.4 });
+  const brass = mat(COLORS.brass, { roughness: 0.6, metalness: 0.45 });
   const outer = BOARD_SIZE + FRAME_W * 2;
   const h = FRAME_H - BOTTOM + TILE_TOP;      // von der Unterkante bis knapp über die Karte
   const y = BOTTOM + h / 2;
@@ -104,8 +104,8 @@ function createFrame() {
   // Messing-Eckbeschläge
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      const m = new THREE.Mesh(new RoundedBoxGeometry(FRAME_W + 0.04, h + 0.02, FRAME_W + 0.04, 2, 0.03), brass);
-      m.position.set(sx * mid, y + 0.01, sz * mid);
+      const m = new THREE.Mesh(new RoundedBoxGeometry(FRAME_W + 0.03, h + 0.012, FRAME_W + 0.03, 2, 0.02), brass);
+      m.position.set(sx * mid, y + 0.006, sz * mid);
       m.castShadow = true;
       group.add(m);
     }

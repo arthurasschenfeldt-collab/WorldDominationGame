@@ -382,12 +382,28 @@ function fort() {
   return mergeParts(p);
 }
 
+/** Kleine Steinbrücke (spannt entlang x, ca. 0.3 lang). */
+function bridge() {
+  const stone = 0xb3a893;
+  const p = [
+    part(box(0.3, 0.014, 0.06), 0xa69a84, { y: 0.05 }),                       // Fahrbahn
+    part(new THREE.TorusGeometry(0.075, 0.018, 6, 14, Math.PI), stone, { y: -0.01, sz: 3.2 }), // Bogen
+    part(box(0.05, 0.06, 0.066), stone, { x: -0.14, y: 0.025 }),              // Widerlager
+    part(box(0.05, 0.06, 0.066), stone, { x: 0.14, y: 0.025 }),
+  ];
+  for (const z of [-0.028, 0.028]) {
+    p.push(part(box(0.3, 0.014, 0.006), 0x9a8f7a, { y: 0.064, z }));           // Brüstung
+    for (let i = 0; i < 5; i++) p.push(part(box(0.008, 0.02, 0.008), 0x9a8f7a, { x: -0.12 + i * 0.06, y: 0.064, z }));
+  }
+  return mergeParts(p);
+}
+
 /** Alle Typen, die PropLayer kennt. */
 export const PROP_BUILDERS = {
   cypress, umbrellaPine, palm, olive, roundTree, conifer, bush, rock, rockBig, dune, reeds,
   houseTerracotta, villa, houseMud, houseWhite, domeHouse, houseBrick, brickTower, cottage, barn,
   domeTemple, templeSmall, columnRuin, obelisk, plaza, cropRow,
-  wallSegment, wallTower, dock, boat, fort,
+  wallSegment, wallTower, dock, boat, fort, bridge,
 };
 
 /** Gebäude, die die Besitzfarbe ihres Gebiets annehmen (Bäume/Felsen bleiben natürlich). */

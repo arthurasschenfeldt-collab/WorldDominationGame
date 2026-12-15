@@ -21,8 +21,8 @@ import { CIV_COLORS, MAT } from './palette.js';
 /** Glänzendes Metall-Material (Vertex-Farben). */
 export const helmetMaterial = new THREE.MeshStandardMaterial({
   vertexColors: true,
-  roughness: 0.38,
-  metalness: 0.55,
+  roughness: 0.55, // gebürstetes, mattes Metall statt Spiegelglanz
+  metalness: 0.35,
 });
 
 const GOLD = 0xe2b44a;

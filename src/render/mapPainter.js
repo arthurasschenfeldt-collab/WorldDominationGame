@@ -17,6 +17,7 @@ import { mulberry32 } from '../game/rng.js';
 import { CIV_COLORS } from './palette.js';
 import { terrainColor } from './biomes.js';
 import { waterDepth } from './water.js';
+import { mapLabels, LABEL_TEX_RES } from './mapLabels.js';
 
 const BAND = 7;                        // Breite des Grenzbands in Pixeln
 const INK = [40, 28, 20];              // Tuschefarbe der Grenzlinien
@@ -154,12 +155,10 @@ export function createMapPainter(gen, mapData, resolution, terrain) {
   const baseRgb = mapData.territories.map((t) => mix(PARCHMENT, toRgb(terrainColor(t).getHex()), 0.28));
 
   // Namen: Position und Größe einmal berechnen
-  const labels = mapData.territories.map((t) => ({
-    text: t.name,
-    x: (t.anchor.u + 1) / 2 * R,
-    y: (t.anchor.v + 1) / 2 * R + (t.capitalOf ? 62 : 40),
-    size: t.capitalOf ? 21 : Math.max(13, Math.min(17, Math.round(t.area * 520))),
-    capital: !!t.capitalOf,
+  // (gleiche Daten wie für die Freihalte-Zonen in terrain/decorations/cities)
+  const k = R / LABEL_TEX_RES;
+  const labels = mapLabels(mapData).map((l) => ({
+    ...l, x: (l.u + 1) / 2 * R, y: (l.v + 1) / 2 * R, size: Math.round(l.size * k),
   }));
 
   /**
@@ -231,9 +230,9 @@ export function createMapPainter(gen, mapData, resolution, terrain) {
     ctx.textBaseline = 'middle';
     for (const l of labels) {
       ctx.font = `${l.capital ? 'bold ' : 'italic '}${l.size}px Georgia, "Times New Roman", serif`;
-      const text = l.capital ? l.text.toUpperCase() : l.text;
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(240, 225, 190, 0.75)';
+      const text = l.text;
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(242, 228, 194, 0.85)';
       ctx.strokeText(text, l.x, l.y);
       ctx.fillStyle = 'rgba(48, 32, 20, 0.88)';
       ctx.fillText(text, l.x, l.y);

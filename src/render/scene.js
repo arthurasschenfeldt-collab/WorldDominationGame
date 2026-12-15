@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createBoard } from './board.js';
+import { CONFIG } from '../game/config.js';
 import { createMapPainter } from './mapPainter.js';
 import { createDecorations } from './decorations.js';
 import { createMonuments } from './monuments.js';
@@ -29,25 +30,26 @@ export function createScene(canvas, gen, mapData) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  const L = CONFIG.view.light;
+  renderer.toneMappingExposure = L.exposure;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
 
-  // Weiche Umgebungsspiegelung (lässt Metall-Helme und Rüstungen glänzen)
+  // Dezente Umgebungsspiegelung (Metall wirkt echt, aber matt statt Plastik-Glanz)
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.4;
+  scene.environmentIntensity = L.envIntensity;
   pmrem.dispose();
 
   // --- Licht ---------------------------------------------------------------
-  // Himmel/Boden-Umgebungslicht: kühles Blau von oben, warmes Erdbraun von unten
-  scene.add(new THREE.HemisphereLight(0xc4d4ff, 0x7a5a3e, 0.85));
+  // Himmel/Boden-Umgebungslicht: hellblau von oben, warm von unten
+  scene.add(new THREE.HemisphereLight(L.hemiSky, L.hemiGround, L.hemiIntensity));
 
-  // Warme, tief stehende Abendsonne – wirft die Schatten der Gebäude
-  const sun = new THREE.DirectionalLight(0xffc98f, 2.7);
-  sun.position.set(-7, 8, 5);
+  // Warme Tagessonne – wirft weiche Schatten der Gebäude
+  const sun = new THREE.DirectionalLight(L.sunColor, L.sunIntensity);
+  sun.position.set(-6, 10, 5);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.left = -6;
@@ -58,10 +60,11 @@ export function createScene(canvas, gen, mapData) {
   sun.shadow.camera.far = 30;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.015;
+  sun.shadow.radius = 3; // weichere Schattenkanten
   scene.add(sun);
 
   // Kühles Gegenlicht, damit die Schattenseiten nicht schwarz werden
-  const rim = new THREE.DirectionalLight(0x8ea4ff, 0.6);
+  const rim = new THREE.DirectionalLight(L.fillColor, L.fillIntensity);
   rim.position.set(6, 4, -7);
   scene.add(rim);
 

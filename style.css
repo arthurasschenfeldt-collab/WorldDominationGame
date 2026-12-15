@@ -37,8 +37,9 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   color: var(--hud-text);
   /* Warmer Abendhimmel: Blau oben, Sand/Abendrot unten */
-  background: linear-gradient(180deg, #2b3550 0%, #56607e 38%, #c89a78 78%, #e6c39a 100%);
-  background-color: #56607e;
+  /* Heller Tageshimmel (main.js setzt die genauen Farben aus config.js view.sky) */
+  background: linear-gradient(180deg, #7fbfee 0%, #b9dcf5 45%, #eef4f4 100%);
+  background-color: #b9dcf5;
 }
 
 #game-canvas {

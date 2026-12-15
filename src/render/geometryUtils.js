@@ -113,6 +113,6 @@ export function triangle(w, h, thickness = 0.004) {
 /** Gemeinsames Material für alle Modelle mit Vertex-Farben. */
 export const vertexColorMaterial = new THREE.MeshStandardMaterial({
   vertexColors: true,
-  roughness: 0.85,
+  roughness: 0.95, // matt wie bemaltes Holz/Stein im Modellbau
   metalness: 0,
 });

@@ -179,6 +179,8 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 | A28 | **Besitzfarbe an Miniaturen** | Gebäude, Stadtmauern und Hafenstege werden in der Besitzfarbe ihres Gebiets getönt und ändern sich bei Eroberung mit. Bäume, Felsen und Gelände bleiben natürlich. | – |
 | A29 | **Wächter auf Forts** | Statt eines Schützen steht ein gerüsteter Wächter mit Speer, Schild und Helm im Stil des Besitzers auf dem Turm. Neutral trägt er graue Eisenrüstung. Rein optisch, die Fort-Regel (15 + X) bleibt unverändert. | – |
 | A30 | **Gebietsnamen auf der Karte** | Namen stehen in Kursivschrift unter dem Anker jedes Gebiets, Hauptstädte fett in Großbuchstaben. | – |
+| A31 | **Lesbarkeits-Regel für Details** | Deko (Bäume, Büsche, Felsen, Weiler, Ufer-Schilf, Brücken) steht nur auf freien Flächen. Sie hält Abstand zu Gebietsnamen, Grenzen (≥ 2 Rasterzellen), Ankern mit Helm, Fort und Zahlen, Hauptstädten und Wasser. Unter Namen bleibt das Gelände flach. Stadthäuser meiden den Stadtnamen. | – |
+| A32 | **Kamera-Gefühl** | Verschieben und Drehen mit Trägheit (Damping), Zwei-Finger-Drehung mit weichem Nachlauf, geglätteter Zoom. Beim Wechsel 1 ↔ 2 Finger wird der Bezugspunkt neu gesetzt, damit nichts springt. Alle Werte stehen in `config.js` unter `view.camera`. | Feintuning nach Tests auf echten Geräten |
 | A23 | **Kartenform** | Feste Karte (gleicher `mapSeed`), spiegelsymmetrisch für Fairness. Größere Base-Gebiete in den Ecken, neutrale Mitte mit großem Zentrum („Rabenkamm“). | Soll es später mehrere Karten zur Auswahl geben? |
 
 ---
@@ -204,6 +206,14 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
   - Jedes Monument trägt eine wehende Flagge in der Erkennungsfarbe.
 - **Fort:** grauer, fein gemauerter Wehrturm auf einer achteckigen Bastion mit Zinnen, Gesimsbändern und Schießscharten. Oben steht ein **Schütze** in Besitzfarbe, darüber `15` oder `15+X` (im Nebel „?“). Auf einem Fort gibt es **keinen Helm**.
 - **Um den Anker bleibt Platz frei** von Deko, damit Fort, Helm und Monument immer gut sichtbar sind.
+
+### Visueller Feinschliff (3. Upgrade nach M3)
+
+- **Himmel:** klarer, hellblauer Tageshimmel mit hellem Horizont (Farben in `config.js` → `view.sky`), weiße Tageswolken mit leicht bläulichen Schattenseiten.
+- **Brett:** Der Holzrahmen ist nur noch minimal höher als die Karte und verdeckt keine Randgebiete. Die Startansicht blickt etwas über die Kartenmitte (`view.camera.targetY`), dadurch liegt das Brett tiefer im Bild und oben bleibt Himmel.
+- **Matter Look:** höhere Rauheit für Gelände, Holz, Häuser und Metall, schwächere Spiegelung, warmes Tageslicht mit weicheren Schatten (Werte in `view.light`).
+- **Proportionen:** Helme und Wächter etwas kleiner, passend zu Häusern und Bäumen.
+- **Neue Details:** kleine Busch-/Baumgruppen, Schilf und Steine an den Ufern, je zwei Steinbrücken über Nil und Euphrat. Alles folgt der Lesbarkeits-Regel (A31).
 
 ### Historischer Brettspiel-Look (2. Upgrade nach M3)
 

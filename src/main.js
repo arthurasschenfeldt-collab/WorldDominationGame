@@ -33,7 +33,14 @@ function sleepDemoIds(state) {
     && !t.fort && t.troops > 0 && !state.map.territories[t.id].capitalOf)?.id).filter((id) => id !== undefined);
 }
 
+/** Himmelsverlauf aus config.js (view.sky) setzen. */
+function applySky() {
+  const s = CONFIG.view.sky;
+  document.body.style.background = `linear-gradient(180deg, ${s.top} 0%, ${s.middle} 45%, ${s.horizon} 100%)`;
+}
+
 function start() {
+  applySky();
   const canvas = document.getElementById('game-canvas');
   const hud = document.getElementById('hud');
   const status = document.getElementById('hud-status');
@@ -178,6 +185,7 @@ function start() {
   window.__game = {
     getState: () => state, select, getSelected: () => selectedId,
     getViewer: () => viewer, idAt: painter.idAt, getAzimuth: () => rig.getAzimuth(),
+    getCamera: () => rig.camera.position.toArray().map((n) => Math.round(n * 1000) / 1000),
   };
   window.__gameStarted = true; // Signal an den Fehler-Banner-Wächter
 }

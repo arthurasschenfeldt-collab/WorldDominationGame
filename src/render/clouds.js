@@ -20,8 +20,8 @@ function softTexture() {
   // mehrere weiche Kleckse → wolkige statt runde Form
   for (const [x, y, r, a] of [[64, 70, 56, 0.5], [40, 64, 34, 0.35], [90, 62, 36, 0.35], [62, 46, 30, 0.3]]) {
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(255, 248, 242, ${a})`);
-    g.addColorStop(1, 'rgba(255, 244, 236, 0)');
+    g.addColorStop(0, `rgba(255, 255, 255, ${a})`);
+    g.addColorStop(1, 'rgba(250, 252, 255, 0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 128, 128);
   }
@@ -42,10 +42,11 @@ export function createClouds() {
 
   function addCloud(layer, x, y, z, size, count) {
     const cloud = { x, y, z, phase: rng() * 6, layer };
+    const spread = layer === 'near' ? 1.3 : 2; // Kranz kompakter → bleibt außerhalb des Bretts
     for (let k = 0; k < count; k++) {
       puffs.push({
         cloud,
-        dx: (rng() - 0.5) * 2 * size,
+        dx: (rng() - 0.5) * spread * size,
         dy: (rng() - 0.4) * 0.45 * size,
         dz: (rng() - 0.5) * 1.3 * size,
         s: size * (0.5 + rng() * 0.55),
@@ -55,14 +56,14 @@ export function createClouds() {
   }
 
   // 1) Kranz entlang der vier Brettkanten (außerhalb des Rahmens)
-  const edge = HALF + 0.55;
+  const edge = HALF + 0.85; // weit genug außen, damit keine Wolke über dem Brett liegt
   for (let side = 0; side < 4; side++) {
     for (let k = 0; k < 14; k++) {
       const t = (k / 13) * 2 - 1;              // −1 … 1 entlang der Kante
-      const along = t * (edge + 0.4);
+      const along = t * (edge - 0.2);
       const out = edge + rng() * 0.7;
       const [x, z] = side === 0 ? [along, -out] : side === 1 ? [along, out] : side === 2 ? [-out, along] : [out, along];
-      addCloud('near', x, -0.45 - rng() * 0.5, z, 0.32 + rng() * 0.3, 6 + Math.floor(rng() * 3));
+      addCloud('near', x, -0.55 - rng() * 0.5, z, 0.32 + rng() * 0.28, 6 + Math.floor(rng() * 3));
     }
   }
   // 2) Wolkendecke unter dem Brett
@@ -77,9 +78,9 @@ export function createClouds() {
   }
 
   const material = new THREE.MeshStandardMaterial({
-    color: 0xfff7f0,
-    emissive: 0xa88a8e,
-    emissiveIntensity: 0.5,
+    color: 0xffffff,
+    emissive: 0xb9c8dc,    // weiche, leicht bläuliche Schattenseiten (Tageslicht)
+    emissiveIntensity: 0.55,
     roughness: 1,
     metalness: 0,
   });

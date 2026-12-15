@@ -42,4 +42,44 @@ export const CONFIG = Object.freeze({
   // --- Zufall ------------------------------------------------------------
   defaultSeed: 12345,        // Startwert für den seedbaren Zufall (mulberry32)
   eventChancePerRound: 0.25, // (Annahme) Chance auf ein Zufallsereignis je Runde (ab M5)
+
+  // --- Darstellung (nur Zahlen/Farben, keine Grafik-Objekte) -------------
+  // Wird von src/render/ und main.js gelesen. Farben als Hex-Zahl bzw. CSS-Text.
+  view: Object.freeze({
+    camera: Object.freeze({
+      fov: 40,               // Bildwinkel in Grad
+      startPolar: 0.9,       // Start-Neigung (0 = senkrecht von oben)
+      startAzimuth: 0,       // Standard-Ausrichtung: Norden oben
+      minPolar: 0.15,        // fast von oben
+      maxPolar: 1.15,        // flachster Blickwinkel (≈ 66°)
+      minDistance: 2.6,      // nächster Zoom
+      maxZoomOut: 1.3,       // weitester Zoom = Faktor × „alles passt“
+      startZoom: 0.92,       // Start-Abstand = Faktor × „alles passt“
+      targetY: 0.55,         // Blickpunkt über der Karte → Brett liegt tiefer im Bild
+      boundingRadius: 5.2,   // Radius einer Kugel um Brett + Rahmen
+      damping: 0.09,         // Trägheit beim Verschieben/Drehen (kleiner = weicher)
+      rotateSpeed: 0.55,
+      panSpeed: 0.95,
+      zoomSpeed: 0.9,
+      twistInertia: 0.86,    // Nachlauf der Zwei-Finger-Drehung je Bild (0 = sofort stopp)
+      zoomSmoothing: 0.72,   // Glättung des Zooms je Bild (0 = sofort, näher an 1 = weicher)
+      resetSpeed: 5,         // Tempo der Rückdrehung nach Norden (Kompass)
+    }),
+    light: Object.freeze({
+      exposure: 1.0,
+      sunColor: 0xfff1dc,    // warmes Tageslicht
+      sunIntensity: 2.4,
+      hemiSky: 0xcfe6ff,     // Himmelslicht (hellblau)
+      hemiGround: 0x8a7458,  // Bodenreflex (warm)
+      hemiIntensity: 1.0,
+      fillColor: 0xbcd4ff,   // kühles Gegenlicht
+      fillIntensity: 0.45,
+      envIntensity: 0.22,    // Umgebungsspiegelung (klein → matt)
+    }),
+    sky: Object.freeze({
+      top: '#7fbfee',        // klares Himmelblau
+      middle: '#b9dcf5',
+      horizon: '#eef4f4',    // heller Horizont hinter den Wolken
+    }),
+  }),
 });

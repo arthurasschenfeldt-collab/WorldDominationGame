@@ -13,6 +13,7 @@
 import { mulberry32 } from '../game/rng.js';
 import { waterDepth, RIVERS, riverPoint } from './water.js';
 import { TILE_TOP, HALF, uvToLocal } from './layout3d.js';
+import { mapLabels, onLabel } from './mapLabels.js';
 
 const W = 1 / HALF; // eine 3D-Einheit in normierten Koordinaten
 
@@ -34,14 +35,17 @@ const STREET_HALF_WIDTH = 0.17;                                  // halbe Straß
  * @param {object} mapData   state.map
  */
 export function addCities(props, gen, mapData) {
+  const labels = mapLabels(mapData); // Stadtnamen bleiben frei lesbar
   for (const cap of mapData.territories.filter((t) => t.capitalOf)) {
     const civ = cap.capitalOf;
     const style = STYLE[civ];
     const rng = mulberry32(4100 + cap.cls * 17);
-    const inside = (u, v, margin = 0.025) => gen.locate(u, v) === cap.id
+    const inside = (u, v, margin = 0.025) => Math.abs(u) < 0.96 && Math.abs(v) < 0.96 // nie über den Kartenrand
+      && gen.locate(u, v) === cap.id
       && gen.locate(u + margin, v) === cap.id && gen.locate(u - margin, v) === cap.id
       && gen.locate(u, v + margin) === cap.id && gen.locate(u, v - margin) === cap.id
-      && waterDepth(u, v) < -0.012;
+      && waterDepth(u, v) < -0.012
+      && !onLabel(labels, u, v, 0.008);
     const placed = [];
     const free = (u, v, gap) => placed.every((p) => Math.hypot(p.u - u, p.v - v) >= gap);
     const put = (type, u, v, opts = {}) => {

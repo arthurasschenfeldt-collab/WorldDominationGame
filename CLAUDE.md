@@ -34,7 +34,7 @@ style.css                Vollbild-Layout, Touch-Regeln, HUD, Panels, Fehler-Bann
 src/main.js              verbindet Config, Zustand, Szene, Kamera, Antippen, Panels, Render-Schleife
 
 src/game/                REINE Logik/Daten (kein Three.js, kein DOM, kein Math.random)
-  config.js              zentrale Spiel-/Balancing-Werte
+  config.js              zentrale Spiel-/Balancing-Werte + view (Kamera, Licht, Himmel – nur Zahlen/Farben)
   rng.js                 mulberry32 + randInt
   civilizations.js       4 Zivilisationen (id, Name, feste Ecke, Hypetext)
   names.js               Gebietsnamen (Base historisch, Mitte erfunden)
@@ -55,6 +55,7 @@ src/render/              Three.js-Darstellung
   biomes.js              Landschaft je Gebiet (Base = Zivilisation, neutral → nächste Ecke)
   terrain.js             Höhenprofil (Hügel/Berge, flach um Anker/Hauptstadt/Wasser/Rand): heightAt, slopeAt, peaks
   water.js               Nil, Euphrat, Ägäis-Bucht (nur Optik), waterDepth(), riverPoint()
+  mapLabels.js           Gebietsnamen: Position/Größe/Freihaltefläche (mapLabels, onLabel) für Maler, Gelände, Deko, Städte
   mapPainter.js          malt die Karte als 1024²-Pergament-Textur (Flecken, gedeckte Besitzfarben, Grenzband,
                          Tuschelinien, Höhenlinien/Schraffur, Uferlinien, Gebietsnamen),
                          paint(owners), setSelected(id) (Leucht-Maske), idAt(u,v)
@@ -73,8 +74,8 @@ src/render/              Three.js-Darstellung
   markers.js             sync(state, visibleIds): Helme (nur >0), Zahlen mit Aufpoppen, Nebel-„?“,
                          Forts + Wächter (je Besitzer) mit „15+X“, Zzz – alles auf Geländehöhe
   scene.js               Renderer, Licht, Umgebungsspiegelung (RoomEnvironment), baut alles zusammen
-  camera.js              MapControls: freie 360°-Drehung + Twist-Geste, Neigungs-/Zoom-/Pan-Grenzen,
-                         resetNorth() (Kompass), getAzimuth(); Kamera sieht Ebene 1 (Sprites)
+  camera.js              MapControls (Werte aus config.view.camera): freie 360°-Drehung, Twist-Geste mit Nachlauf,
+                         geglätteter Zoom, Neigungs-/Zoom-/Pan-Grenzen, resetNorth() (Kompass), getAzimuth()
 
 src/ui/                  DOM-Oberfläche
   errorBanner.js         Fehler-Banner (klassisches Skript, kein Modul)
@@ -83,7 +84,7 @@ src/ui/                  DOM-Oberfläche
   devPanel.js            🧪 Vorschau-Panel (Ansicht wechseln, Testrunde, Schlaf, Truppen, Neues Spiel)
 
 tests/                   harness.js (Mini-Test-Runner), helpers.js, map.test.js, rules.test.js, architecture.test.js
-docs/GAME_DESIGN.md      Spielregeln, Annahmen (A1–A26), Darstellung, Roadmap
+docs/GAME_DESIGN.md      Spielregeln, Annahmen (A1–A32), Darstellung, Roadmap
 vendor/                  später: Three.js lokal für die Offline-PWA
 ```
 
@@ -94,12 +95,15 @@ vendor/                  später: Three.js lokal für die Offline-PWA
 - **Ecken fest:** Rom NW (u<0,v<0), Ägypten NO, Griechenland SW, Babylon SO.
 - **Karte spiegelsymmetrisch:** Saatpunkte nur für ein Viertel in `mapgen.js`. Änderungen dort wirken für alle fair.
 - **Sprites** (Zahlen, „?“, Nebel, Zzz) liegen auf Ebene 1 und werden beim Raycast ignoriert.
+- **Lesbarkeit zuerst:** Neue Deko immer über `put()` in decorations.js platzieren (prüft `isFree`: Namen, Grenzen, Anker, Hauptstädte, Wasser). Namensflächen kommen aus `mapLabels.js`.
+- **Darstellungs-Werte** (Kamera, Licht, Himmel) stehen in `CONFIG.view` – dort anpassen, nicht im Render-Code.
 - **Höhen:** Alles, was auf der Karte steht, nutzt `TILE_TOP + terrain.heightAt(u, v)`. Gelände ist rein optisch.
 - **Fort-Regel:** `troops` sind immer bewegliche Truppen. Die feste Grundstärke kommt nur über `defenseOf()` (Hauptstadt 25, Fort 15) in den Kampf und steht nie in `troops`.
 - **Performance:** Wiederkehrendes als InstancedMesh, Modelle mit `mergeParts` verschmelzen, Pixelratio ≤ 2, nur 1 schattenwerfendes Licht. Karten-Textur nur bei Besitzwechsel neu malen (~1 Mio. Pixel).
 - **Besitzwechsel:** main.js ruft `painter.paint(owners)` und `decorations.recolor(owners, CIV_COLORS)` gemeinsam auf.
 - **Kompass-Knopf** (`#btn-compass` in index.html): Die SVG-Rose wird jedes Bild um `rig.getAzimuth()` gedreht.
-- `window.__game` (getState/select/getSelected/getViewer/idAt/getAzimuth) ist nur für Browser-Tests gedacht.
+- `window.__game` (getState/select/getSelected/getViewer/idAt/getAzimuth/getCamera) ist nur für Browser-Tests gedacht.
+- **Gesten testen:** Playwright + CDP `Input.dispatchTouchEvent` mit mehreren Touch-Punkten. Die Kameraposition je Schritt über `__game.getCamera()` aufzeichnen und auf Sprünge prüfen.
 
 ## Testen ohne Computer
 - Nach dem Push 1–2 Minuten warten, dann die Pages-URL im Safari/Chrome öffnen (ggf. neu laden).
@@ -133,6 +137,15 @@ vendor/                  später: Three.js lokal für die Offline-PWA
   - Gebäude in Besitzfarbe getönt, detailliertere Hauptstädte.
   - Freie 360°-Drehung mit Twist-Geste und Kompass-Knopf.
   - Regeln unverändert, 51 Tests.
+- **3. Upgrade (visueller Feinschliff & Touch-Kamera) abgeschlossen:**
+  - Hellblauer Himmel.
+  - Flacher Rahmen, Brett tiefer im Bild.
+  - Matte Materialien, Tageslicht.
+  - Stimmige Größen.
+  - Neue Details (Büsche, Ufer, Brücken) mit strikter Lesbarkeits-Regel.
+  - Weiche Kamera (Damping, Twist-Nachlauf, Zoom-Glättung, sprungfreie Fingerwechsel).
+  - Darstellungswerte in `config.view`.
+  - 51 Tests.
 
 ## Nächste Session: Meilenstein 4 – Spielbare Partie gegen 3 KIs
 1. **Spielstart:** Fort-Platzierung per Tippen (2 Forts, `canPlaceFort`/`placeFort`), KIs setzen mit `autoFortChoice`.

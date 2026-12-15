@@ -14,17 +14,17 @@
  */
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
+import { CONFIG } from '../game/config.js';
 
-const FOV = 40;                     // Bildwinkel in Grad
-const START_POLAR = 0.95;           // Start-Neigung (0 = senkrecht von oben)
-const START_AZIMUTH = 0;            // Standard-Ausrichtung: Norden oben
-const MIN_POLAR = 0.15;             // fast von oben
-const MAX_POLAR = 1.2;              // flachster Blickwinkel (≈ 69°)
-const MIN_DISTANCE = 2.6;           // nächster Zoom
-const TARGET_Y = 0;                 // Blickpunkt auf Höhe der Karte
-const START_ZOOM = 0.86;            // Start etwas näher als „alles passt sicher“
-const BOUNDING_RADIUS = 5.4;        // grob: Radius einer Kugel um das Brett samt Rahmen
-const RESET_SPEED = 5;              // Tempo der sanften Rückdrehung
+// Alle Kamera-Werte stehen zentral in src/game/config.js (view.camera)
+const C = CONFIG.view.camera;
+const FOV = C.fov;
+const START_POLAR = C.startPolar;
+const START_AZIMUTH = C.startAzimuth;
+const TARGET_Y = C.targetY;
+const START_ZOOM = C.startZoom;
+const BOUNDING_RADIUS = C.boundingRadius;
+const RESET_SPEED = C.resetSpeed;
 
 /**
  * @param {HTMLCanvasElement} canvas
@@ -35,18 +35,18 @@ export function createCameraRig(canvas, boardSize) {
   camera.layers.enable(1); // Ebene 1 = Zahlen-Schilder & Schlafsymbol (Sprites)
   const controls = new MapControls(camera, canvas);
 
-  controls.enableDamping = true;       // weiches Nachgleiten
-  controls.dampingFactor = 0.12;
+  controls.enableDamping = true;       // weiches Nachgleiten (Verschieben, Drehen)
+  controls.dampingFactor = C.damping;
   controls.screenSpacePanning = false; // verschieben parallel zum Brett
   controls.zoomToCursor = true;        // Pinch zoomt dorthin, wo die Finger sind
-  controls.rotateSpeed = 0.6;
-  controls.panSpeed = 1.0;
-  controls.zoomSpeed = 1.1;
-  controls.minPolarAngle = MIN_POLAR;
-  controls.maxPolarAngle = MAX_POLAR;
+  controls.rotateSpeed = C.rotateSpeed;
+  controls.panSpeed = C.panSpeed;
+  controls.zoomSpeed = C.zoomSpeed;
+  controls.minPolarAngle = C.minPolar;
+  controls.maxPolarAngle = C.maxPolar;
   controls.minAzimuthAngle = -Infinity;  // volle 360° Drehung
   controls.maxAzimuthAngle = Infinity;
-  controls.minDistance = MIN_DISTANCE;
+  controls.minDistance = C.minDistance;
   controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 
   const panLimit = boardSize / 2;
@@ -62,6 +62,8 @@ export function createCameraRig(canvas, boardSize) {
   /** Startansicht herstellen (Position, Zoom, Ausrichtung). */
   function resetView() {
     resetGoal = null;
+    twistVelocity = 0;
+    shownDistance = null;
     controls.target.set(0, TARGET_Y, 0);
     const offset = new THREE.Vector3().setFromSphericalCoords(fitDistance * START_ZOOM, START_POLAR, START_AZIMUTH);
     camera.position.copy(controls.target).add(offset);
@@ -95,8 +97,13 @@ export function createCameraRig(canvas, boardSize) {
   }
 
   // --- Twist-Geste: zwei Finger wie einen Drehregler drehen ----------------------------
+  // Die Drehung wird nicht sofort angewendet, sondern als „Schwung“ gesammelt und in
+  // update() weich abgegeben → kein Ruckeln, sanfter Nachlauf nach dem Loslassen.
+  // Beim Aufsetzen/Abheben eines Fingers wird der Bezugswinkel sofort neu gesetzt,
+  // damit beim Wechsel 1 ↔ 2 Finger nichts springt.
   const touches = new Map();
   let lastAngle = null;
+  let twistVelocity = 0;
   const angleOf = () => {
     const [a, b] = [...touches.values()];
     return Math.atan2(b.y - a.y, b.x - a.x);
@@ -116,7 +123,7 @@ export function createCameraRig(canvas, boardSize) {
     if (d < -Math.PI) d += Math.PI * 2;
     lastAngle = angle;
     resetGoal = null;
-    rotateBy(-d); // Brett folgt der Drehrichtung der Finger
+    if (Math.abs(d) < 0.5) twistVelocity -= d; // große Sprünge (Finger vertauscht) ignorieren
   });
   const lift = (e) => {
     touches.delete(e.pointerId);
@@ -148,12 +155,35 @@ export function createCameraRig(canvas, boardSize) {
     camera.aspect = width / Math.max(height, 1);
     camera.updateProjectionMatrix();
     fitDistance = computeFitDistance(camera.aspect);
-    controls.maxDistance = fitDistance * 1.3;
+    controls.maxDistance = fitDistance * C.maxZoomOut;
     controls.update();
   }
 
-  /** Pro Frame aufrufen (Damping, sanfte Rückdrehung). dt in Sekunden. */
+  // Weicher Zoom: Die Kamera folgt dem gewünschten Abstand mit leichter Verzögerung,
+  // statt bei jedem Pinch-Ereignis direkt zu springen.
+  let shownDistance = null;
+  const dir = new THREE.Vector3();
+  function smoothZoom(dt) {
+    dir.copy(camera.position).sub(controls.target);
+    const wanted = dir.length();
+    if (shownDistance === null || Math.abs(wanted - shownDistance) < 1e-4) {
+      shownDistance = wanted;
+      return;
+    }
+    const k = 1 - Math.pow(C.zoomSmoothing, dt * 60);
+    shownDistance += (wanted - shownDistance) * k;
+    camera.position.copy(controls.target).add(dir.setLength(shownDistance));
+  }
+
+  /** Pro Frame aufrufen (Damping, Twist-Nachlauf, Zoom-Glättung, Rückdrehung). dt in Sekunden. */
   function update(dt = 1 / 60) {
+    if (Math.abs(twistVelocity) > 1e-5) {
+      // Hälfte sofort, Rest klingt weich aus (bildratenunabhängig)
+      const share = 1 - Math.pow(C.twistInertia, dt * 60);
+      const step = twistVelocity * Math.max(share, 0.35);
+      rotateBy(step);
+      twistVelocity -= step;
+    }
     if (resetGoal !== null) {
       let d = resetGoal - getAzimuth();
       d = Math.atan2(Math.sin(d), Math.cos(d)); // kürzester Weg
@@ -165,6 +195,7 @@ export function createCameraRig(canvas, boardSize) {
       }
     }
     controls.update();
+    smoothZoom(dt);
   }
 
   return { camera, controls, resize, resetView, resetNorth, getAzimuth, update };
