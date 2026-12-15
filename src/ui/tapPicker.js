@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { localToUv } from '../render/layout3d.js';
 
 const TAP_MOVE_PX = 12;
-const TAP_MAX_MS = 450;
+const TAP_MAX_MS = 550;
 
 /**
  * @param {HTMLCanvasElement} canvas

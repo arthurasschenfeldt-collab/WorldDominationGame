@@ -175,6 +175,10 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 | A24 | **Gelände (Hügel/Berge)** | Rein optisch, ohne Spieleffekt. Das Relief wird je Symmetrie-Klasse gewählt (gespiegelte Gebiete sehen gleich aus). Um Helme, Forts, Hauptstädte, Wasser und den Kartenrand bleibt es flach. | Sollen Berge später Verteidigungsboni geben? |
 | A25 | **Hauptstädte als Städte** | Das Wahrzeichen steht etwas kleiner im Zentrum, darum Häuserringe, Stadtmauer mit Türmen und landestypische Extras (Ägypten zusätzlich Hafenstege am Nil). Rein optisch. | – |
 | A26 | **Wolken-Horizont** | Wolken und Nebelschwaden schweben außerhalb und unterhalb der Kartenkante und ziehen langsam. Sie verdecken das Spielfeld nicht. | – |
+| A27 | **Kamera 360°** | Freie Drehung um die Hochachse ohne Grenze. Die Neigung bleibt zwischen „fast von oben“ und ca. 69° begrenzt, man kippt nie unter das Brett. Der Kompass-Knopf dreht nur die Ausrichtung zurück, Zoom und Position bleiben. ⟲ stellt die ganze Startansicht wieder her. | – |
+| A28 | **Besitzfarbe an Miniaturen** | Gebäude, Stadtmauern und Hafenstege werden in der Besitzfarbe ihres Gebiets getönt und ändern sich bei Eroberung mit. Bäume, Felsen und Gelände bleiben natürlich. | – |
+| A29 | **Wächter auf Forts** | Statt eines Schützen steht ein gerüsteter Wächter mit Speer, Schild und Helm im Stil des Besitzers auf dem Turm. Neutral trägt er graue Eisenrüstung. Rein optisch, die Fort-Regel (15 + X) bleibt unverändert. | – |
+| A30 | **Gebietsnamen auf der Karte** | Namen stehen in Kursivschrift unter dem Anker jedes Gebiets, Hauptstädte fett in Großbuchstaben. | – |
 | A23 | **Kartenform** | Feste Karte (gleicher `mapSeed`), spiegelsymmetrisch für Fairness. Größere Base-Gebiete in den Ecken, neutrale Mitte mit großem Zentrum („Rabenkamm“). | Soll es später mehrere Karten zur Auswahl geben? |
 
 ---
@@ -200,6 +204,25 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
   - Jedes Monument trägt eine wehende Flagge in der Erkennungsfarbe.
 - **Fort:** grauer, fein gemauerter Wehrturm auf einer achteckigen Bastion mit Zinnen, Gesimsbändern und Schießscharten. Oben steht ein **Schütze** in Besitzfarbe, darüber `15` oder `15+X` (im Nebel „?“). Auf einem Fort gibt es **keinen Helm**.
 - **Um den Anker bleibt Platz frei** von Deko, damit Fort, Helm und Monument immer gut sichtbar sind.
+
+### Historischer Brettspiel-Look (2. Upgrade nach M3)
+
+- **Brett:** flach wie ein edles Brettspiel. Dünne Kartenplatte in einem Rahmen aus dunklem Nussholz mit Goldeinlage, Messing-Eckbeschlägen und einem Kompass-Medaillon an der Südkante. Kein tiefer Erdsockel mehr.
+- **Wolken:** dichter Wolkenkranz direkt um den Rahmen, eine Wolkendecke unter dem Brett, ein ziehender Horizont weiter draußen und treibende Nebelschwaden. Alles schwebt leicht animiert.
+- **Karte als Pergament:**
+  - gealtertes Papier mit Flecken, Körnung und dunkleren Rändern;
+  - Gebiete in gedeckter Besitzfarbe mit kräftigem Grenzband und tuschig-dunklen Grenzlinien;
+  - Höhenlinien und Schraffur an Hügeln und Bergen;
+  - Flüsse mit dunkler Uferlinie und parallelen Uferlinien im Land;
+  - Gebietsnamen in Kursivschrift.
+- **Helme (nach Referenzbildern):**
+  - Rom: Galea aus Silber/Eisen mit Goldband, Stirnschild, Wangenklappen mit Goldrand und Rosetten, ausgestelltem Nackenschutz.
+  - Ägypten: Pharao mit blau-gold gestreiftem Nemes, Stirnband und Kobra.
+  - Griechenland: korinthischer Bronzehelm mit Augenöffnungen, Nasenschutz und Rosshaar-Busch.
+  - Babylon: Spangen-Kegelhelm aus Bronze mit Goldspangen, blauem Stirnband, Nasal und Kettenbrünne.
+  - Alle Helme glänzen metallisch dank einer weichen Umgebungsspiegelung.
+- **Forts:** grauer Wehrturm, oben ein gerüsteter Wächter in Besitzfarbe (siehe A29).
+- **Hauptstädte:** 4 Häuserringe mit abgestuften Höhen, gepflasterte Hauptstraßen, Stadtmauer mit Toren und Türmen.
 
 ### Miniatur-Look (Upgrade nach M3)
 

@@ -390,27 +390,34 @@ export const PROP_BUILDERS = {
   wallSegment, wallTower, dock, boat, fort,
 };
 
+/** Gebäude, die die Besitzfarbe ihres Gebiets annehmen (Bäume/Felsen bleiben natürlich). */
+const TINTABLE = /house|House|villa|cottage|barn|Tower|Temple|temple|wall|dock/;
+const TINT_STRENGTH = 0.45;
+
 /**
  * Sammelt Platzierungen und baut daraus je Typ ein InstancedMesh.
+ * Gebäude merken sich ihr Gebiet und werden mit recolor(owners) in Besitzfarbe getönt.
  */
 export class PropLayer {
   constructor() {
-    this.items = new Map(); // typ → [{matrix, color}]
+    this.items = new Map(); // typ → [{matrix, color, territory}]
+    this.meshes = [];       // [{ mesh, list, tint }]
   }
 
   /**
    * @param {string} type  Schlüssel aus PROP_BUILDERS
    * @param {number} x,y,z Position (Unterkante)
-   * @param {{ry?: number, s?: number, sy?: number, color?: number}} opts color = Einfärbung (multipliziert)
+   * @param {{ry?, s?, sy?, color?, territory?}} opts color = Grundfärbung (multipliziert),
+   *   territory = Gebiets-id (für die Besitzfarbe)
    */
-  add(type, x, y, z, { ry = 0, s = 1, sy, color = 0xffffff } = {}) {
+  add(type, x, y, z, { ry = 0, s = 1, sy, color = 0xffffff, territory = null } = {}) {
     const m = new THREE.Matrix4().compose(
       new THREE.Vector3(x, y, z),
       new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry),
       new THREE.Vector3(s, sy ?? s, s),
     );
     if (!this.items.has(type)) this.items.set(type, []);
-    this.items.get(type).push({ matrix: m, color });
+    this.items.get(type).push({ matrix: m, color, territory });
   }
 
   /** Baut alle InstancedMeshes und gibt sie als Gruppe zurück. */
@@ -432,7 +439,30 @@ export class PropLayer {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
       group.add(mesh);
+      this.meshes.push({ mesh, list, tint: TINTABLE.test(type) });
     }
     return group;
+  }
+
+  /**
+   * Gebäude in der Besitzfarbe ihres Gebiets tönen.
+   * @param {Array<string|null>} owners Besitzer je Gebiets-id
+   * @param {Object<string, number>} colors Farbe je Besitzer (CIV_COLORS)
+   */
+  recolor(owners, colors) {
+    const base = new THREE.Color();
+    const tint = new THREE.Color();
+    const ownerColor = new THREE.Color();
+    const white = new THREE.Color(0xffffff);
+    for (const { mesh, list, tint: tintable } of this.meshes) {
+      if (!tintable) continue;
+      list.forEach((item, i) => {
+        base.setHex(item.color);
+        const owner = item.territory === null ? null : owners[item.territory];
+        if (owner) base.multiply(tint.copy(white).lerp(ownerColor.setHex(colors[owner]), TINT_STRENGTH));
+        mesh.setColorAt(i, base);
+      });
+      mesh.instanceColor.needsUpdate = true;
+    }
   }
 }

@@ -1,51 +1,41 @@
 /*
- * Das schwebende Diorama-Brett (nur Grafik, keine Spiellogik).
+ * Das schwebende Spielbrett (nur Grafik, keine Spiellogik) – flach wie ein
+ * edles Brettspiel:
  *
- * Aufbau von oben nach unten:
- *   1. Gelände mit Hügeln/Bergen (terrain.js), bemalt mit der Gebietskarte
- *      (mapPainter.js); das ausgewählte Gebiet leuchtet pulsierend
- *   2. Randschicht aus warmem Stein (etwas breiter → kleine Überhang-Kante)
- *   3. Erdschicht
- *   4. Steinschicht mit herausstehenden Steinbrocken
- *   5. Sich nach unten verjüngender Felssockel
- *   + weicher Kontaktschatten weit unter dem Brett
+ *   1. Gelände mit Hügeln/Bergen (terrain.js), bemalt mit der historischen
+ *      Karte (mapPainter.js); das ausgewählte Gebiet leuchtet pulsierend
+ *   2. dünne Kartenplatte darunter
+ *   3. Rahmen aus dunklem Nussholz mit Goldeinlage, Messing-Eckbeschlägen
+ *      und einem Kompass-Medaillon an der Südkante
+ *   4. dünne Bodenplatte – darunter schweben nur noch Wolken (clouds.js)
  *
- * Koordinaten: Die Randschicht endet bei y = 0, die Kartenoberfläche liegt bei
- * y = TILE_TOP, die Brettmitte bei x = 0 / z = 0 (siehe layout3d.js).
+ * Koordinaten: Kartenoberfläche bei y = TILE_TOP, Brettmitte bei x = 0 / z = 0.
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { BOARD_SIZE, TILE_TOP, HALF } from './layout3d.js';
 
-import { BOARD_SIZE, TILE_TOP } from './layout3d.js';
+const FRAME_W = 0.24;      // Breite des Holzrahmens
+const FRAME_H = 0.2;       // Höhe des Rahmens (oben leicht über der Karte)
+const BOTTOM = -0.16;      // Unterkante des Bretts
 
-// Farbpalette (warmer Miniatur-Look)
 const COLORS = {
-  rim: 0x8a7458,       // Rand/Fugen unter den Feldern (warmer Stein)
-  soil: 0xa9825b,
-  soilDark: 0x8f6c4b,
-  stone: 0xbfac92,
-  stoneDark: 0x9c8c78,
-  rock: 0xa39482,
+  wood: 0x4a2f1f,
+  woodLight: 0x6b452c,
+  gold: 0xd4a94e,
+  brass: 0xb88a3e,
+  plate: 0x3b2a20,
+  slab: 0xcdb48a,
 };
 
-/*
- * Kleine deterministische Pseudo-Zufallsfunktion (nur für die Optik).
- * Liefert für dieselben Eingaben immer denselben Wert 0..1,
- * damit das Brett bei jedem Laden gleich aussieht.
- */
-function hash2(x, y) {
-  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-  return s - Math.floor(s);
+function mat(color, extra = {}) {
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0, ...extra });
 }
 
-function standardMaterial(color, extra = {}) {
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, ...extra });
-}
-
-/** Unterbau der Karte (Seiten in Randfarbe, Oberseite wird vom Gelände verdeckt). */
+/** Dünne Kartenplatte (Oberseite wird vom Gelände verdeckt). */
 function createMapSlab() {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(BOARD_SIZE, TILE_TOP, BOARD_SIZE), standardMaterial(COLORS.rim));
-  mesh.position.y = TILE_TOP / 2;
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(BOARD_SIZE, TILE_TOP - BOTTOM, BOARD_SIZE), mat(COLORS.slab));
+  mesh.position.y = (TILE_TOP + BOTTOM) / 2;
   mesh.receiveShadow = true;
   mesh.raycast = () => {}; // angetippt wird das Gelände
   return mesh;
@@ -53,7 +43,7 @@ function createMapSlab() {
 
 /**
  * Gelände: fein unterteilte Fläche, nach dem Höhenprofil angehoben, mit der
- * gemalten Gebietskarte als Textur. Die Auswahl leuchtet über emissiveMap.
+ * gemalten Karte als Textur. Die Auswahl leuchtet über emissiveMap.
  */
 function createTerrainMesh(painter, terrain) {
   const SEG = 200;
@@ -61,153 +51,112 @@ function createTerrainMesh(painter, terrain) {
   geo.rotateX(-Math.PI / 2); // liegt jetzt in x/z, v=1 der Textur = Norden (z = −HALF)
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
-    const u = pos.getX(i) / (BOARD_SIZE / 2);
-    const v = pos.getZ(i) / (BOARD_SIZE / 2);
+    const u = pos.getX(i) / HALF;
+    const v = pos.getZ(i) / HALF;
     pos.setY(i, TILE_TOP + 0.002 + terrain.heightAt(u, v));
   }
   geo.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({
+  const material = new THREE.MeshStandardMaterial({
     map: painter.texture,
     emissive: 0xfff0b0,
     emissiveMap: painter.glowTexture,
     emissiveIntensity: 0.5,
-    roughness: 0.93,
+    roughness: 0.96,
     metalness: 0,
   });
-  const mesh = new THREE.Mesh(geo, mat);
+  const mesh = new THREE.Mesh(geo, material);
   mesh.receiveShadow = true;
   mesh.castShadow = true;
   mesh.name = 'terrain';
   return mesh;
 }
 
-/** Eine flache, abgerundete Schicht des Sockels. */
-function createLayer(width, height, topY, color, radius = 0.12) {
-  const geo = new RoundedBoxGeometry(width, height, width, 3, radius);
-  const mesh = new THREE.Mesh(geo, standardMaterial(color));
-  mesh.position.y = topY - height / 2;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
+/** Holzrahmen mit Goldeinlage, Eckbeschlägen und Kompass-Medaillon. */
+function createFrame() {
+  const group = new THREE.Group();
+  group.name = 'frame';
+  const wood = mat(COLORS.wood, { roughness: 0.6 });
+  const inlay = mat(COLORS.gold, { roughness: 0.35, metalness: 0.6 });
+  const brass = mat(COLORS.brass, { roughness: 0.4, metalness: 0.7 });
+  const outer = BOARD_SIZE + FRAME_W * 2;
+  const h = FRAME_H - BOTTOM + TILE_TOP;      // von der Unterkante bis knapp über die Karte
+  const y = BOTTOM + h / 2;
 
-/** Herausstehende Steinbrocken rund um die Steinschicht. */
-function createStoneChunks(width, centerY, count) {
-  const geo = new THREE.DodecahedronGeometry(0.16, 0);
-  // Dodekaeder (detail 0) hat bereits kantige Flächennormalen
-  const mat = standardMaterial(0xffffff);
-  const mesh = new THREE.InstancedMesh(geo, mat, count);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-
-  const half = width / 2;
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const e = new THREE.Euler();
-  const pos = new THREE.Vector3();
-  const scale = new THREE.Vector3();
-  const color = new THREE.Color();
-
-  for (let i = 0; i < count; i++) {
-    const side = i % 4;                       // reihum alle vier Seiten
-    const t = (hash2(i, 1) - 0.5) * width * 0.92; // Position entlang der Seite
-    const out = half + 0.02;
-    const y = centerY + (hash2(i, 2) - 0.5) * 0.9;
-    if (side === 0) pos.set(t, y, out);
-    else if (side === 1) pos.set(out, y, t);
-    else if (side === 2) pos.set(t, y, -out);
-    else pos.set(-out, y, t);
-
-    e.set(hash2(i, 3) * 3, hash2(i, 4) * 3, hash2(i, 5) * 3);
-    q.setFromEuler(e);
-    const s = 0.6 + hash2(i, 6) * 0.8;
-    scale.set(s, s * 0.7, s);
-    m.compose(pos, q, scale);
-    mesh.setMatrixAt(i, m);
-
-    color.setHex(hash2(i, 7) > 0.5 ? COLORS.stoneDark : COLORS.rock);
-    mesh.setColorAt(i, color);
+  // Vier Rahmenleisten (abgerundet)
+  for (const [w, d, x, z] of [
+    [outer, FRAME_W, 0, -(HALF + FRAME_W / 2)], [outer, FRAME_W, 0, HALF + FRAME_W / 2],
+    [FRAME_W, BOARD_SIZE, -(HALF + FRAME_W / 2), 0], [FRAME_W, BOARD_SIZE, HALF + FRAME_W / 2, 0],
+  ]) {
+    const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.04), wood);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
   }
-  mesh.instanceMatrix.needsUpdate = true;
-  mesh.instanceColor.needsUpdate = true;
-  return mesh;
-}
+  // Goldene Einlage-Linie oben auf dem Rahmen
+  const topY = BOTTOM + h + 0.001;
+  const mid = HALF + FRAME_W / 2;
+  for (const [w, d, x, z] of [[outer - 0.1, 0.025, 0, -mid], [outer - 0.1, 0.025, 0, mid], [0.025, outer - 0.1, -mid, 0], [0.025, outer - 0.1, mid, 0]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.006, d), inlay);
+    m.position.set(x, topY, z);
+    group.add(m);
+  }
+  // Messing-Eckbeschläge
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const m = new THREE.Mesh(new RoundedBoxGeometry(FRAME_W + 0.04, h + 0.02, FRAME_W + 0.04, 2, 0.03), brass);
+      m.position.set(sx * mid, y + 0.01, sz * mid);
+      m.castShadow = true;
+      group.add(m);
+    }
+  }
+  // Kompass-Medaillon an der Südkante (Nord zeigt zur Karte hinauf)
+  const medal = new THREE.Group();
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 32), brass);
+  medal.add(disc);
+  const star = new THREE.Shape();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+    const r = i % 2 === 0 ? 0.13 : 0.035;
+    if (i === 0) star.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else star.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  const starMesh = new THREE.Mesh(new THREE.ShapeGeometry(star), mat(0x3a2414, { roughness: 0.5 }));
+  starMesh.rotation.x = -Math.PI / 2;
+  starMesh.position.y = 0.011;
+  medal.add(starMesh);
+  medal.position.set(0, topY + 0.008, mid);
+  group.add(medal);
 
-/** Felssockel, der sich nach unten verjüngt (Pyramidenstumpf). */
-function createTaperedBase(topWidth, bottomWidth, height, topY) {
-  // Ein Zylinder mit 4 Segmenten ist ein quadratischer Stumpf.
-  // Radius = halbe Diagonale = Kantenlänge / √2
-  let geo = new THREE.CylinderGeometry(
-    topWidth / Math.SQRT2, bottomWidth / Math.SQRT2, height, 4, 2);
-  // Kantige Optik: Ecken nicht teilen, Normalen je Fläche berechnen
-  geo = geo.toNonIndexed();
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, standardMaterial(COLORS.rock));
-  mesh.rotation.y = Math.PI / 4; // Kanten parallel zum Brett ausrichten
-  mesh.position.y = topY - height / 2;
-  mesh.castShadow = true;
-  return mesh;
-}
+  // Dünne Bodenplatte
+  const plate = new THREE.Mesh(new RoundedBoxGeometry(outer - 0.06, 0.05, outer - 0.06, 2, 0.02), mat(COLORS.plate));
+  plate.position.y = BOTTOM - 0.02;
+  group.add(plate);
 
-/** Weicher, runder Kontaktschatten als Textur (kein teurer Echtzeit-Schatten). */
-function createContactShadow(size) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, 'rgba(20, 16, 30, 0.75)');
-  g.addColorStop(0.45, 'rgba(20, 16, 30, 0.35)');
-  g.addColorStop(1, 'rgba(20, 16, 30, 0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.renderOrder = -1;
-  mesh.name = 'contactShadow';
-  return mesh;
+  group.traverse((o) => { o.raycast = () => {}; });
+  return group;
 }
 
 /**
  * Baut das komplette Brett.
  * @param {object} painter Ergebnis von createMapPainter()
  * @param {object} terrain Ergebnis von createTerrain()
- * @returns {{ group, shadow, size, update(timeSec) }}
+ * @returns {{ group, size, update(timeSec) }}
  */
 export function createBoard(painter, terrain) {
-  const size = BOARD_SIZE;
   const group = new THREE.Group();
   group.name = 'board';
 
   group.add(createMapSlab());
   const ground = createTerrainMesh(painter, terrain);
   group.add(ground);
+  group.add(createFrame());
 
-  // Schichten: Breite, Höhe, Oberkante
-  group.add(createLayer(size + 0.4, 0.28, 0, COLORS.rim, 0.1));
-  group.add(createLayer(size + 0.25, 0.55, -0.28, COLORS.soil));
-  group.add(createLayer(size + 0.2, 0.25, -0.83, COLORS.soilDark, 0.08));
-  group.add(createLayer(size + 0.15, 0.7, -1.08, COLORS.stone));
-  group.add(createStoneChunks(size + 0.15, -1.43, 64));
-  group.add(createTaperedBase(size + 0.05, size * 0.86, 0.9, -1.78));
-
-  // Schatten liegt außerhalb der Gruppe, damit er nicht mitschwebt
-  const shadow = createContactShadow(size * 1.9);
-  shadow.position.y = -4.6;
-  const baseShadowOpacity = 0.9;
-
-  /** Sanftes Schweben, atmender Schatten, pulsierende Auswahl. */
+  /** Sanftes Schweben und pulsierende Auswahl. */
   function update(timeSec) {
-    const bob = Math.sin(timeSec * 0.8) * 0.07;
-    group.position.y = bob;
-    const s = 1 - bob * 0.6;
-    shadow.scale.set(s, s, 1);
-    shadow.material.opacity = baseShadowOpacity - bob * 1.5;
+    group.position.y = Math.sin(timeSec * 0.8) * 0.06;
     ground.material.emissiveIntensity = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(timeSec * 4.5));
   }
 
-  return { group, shadow, size, update };
+  return { group, size: BOARD_SIZE, update };
 }

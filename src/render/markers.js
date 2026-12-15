@@ -12,14 +12,14 @@
  */
 import * as THREE from 'three';
 import { vertexColorMaterial } from './geometryUtils.js';
-import { HELMET_BUILDERS, HELMET_HEIGHT, archerTunic, archerDetails } from './helmets.js';
+import { HELMET_BUILDERS, HELMET_HEIGHT, helmetMaterial, guardGeometry } from './helmets.js';
 import { PROP_BUILDERS, FORT_TOP } from './props.js';
 import { CIV_COLORS } from './palette.js';
 import { TILE_TOP, uvToLocal } from './layout3d.js';
 import { CONFIG } from '../game/config.js';
 
 const HELMET_SCALE = 0.33;
-const ARCHER_SCALE = 0.26;
+const GUARD_SCALE = 0.3;
 const HOVER = 0.24;           // Schwebehöhe des Helms über der Karte
 const POP_TIME = 0.55;        // Dauer der Aufpopp-Animation (s)
 export const SPRITE_LAYER = 1;
@@ -130,8 +130,8 @@ function sprite(map, layerOrder) {
   return s;
 }
 
-function instanced(geometry, count, name) {
-  const mesh = new THREE.InstancedMesh(geometry, vertexColorMaterial, count);
+function instanced(geometry, count, name, material = vertexColorMaterial) {
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.name = name;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -155,13 +155,17 @@ export function createMarkers(mapData, capitalTop, terrain) {
 
   const helmetMeshes = {};
   for (const [type, build] of Object.entries(HELMET_BUILDERS)) {
-    helmetMeshes[type] = instanced(build(), count, 'helmets:' + type);
+    helmetMeshes[type] = instanced(build(), count, 'helmets:' + type, helmetMaterial);
     group.add(helmetMeshes[type]);
   }
   const fortMesh = instanced(PROP_BUILDERS.fort(), count, 'forts');
-  const tunicMesh = instanced(archerTunic(), count, 'archer-tunic');
-  const archerMesh = instanced(archerDetails(), count, 'archer-details');
-  group.add(fortMesh, tunicMesh, archerMesh);
+  group.add(fortMesh);
+  // Gerüstete Wächter: je Besitzer ein eigenes Modell (Helm & Farben im Landesstil)
+  const guardMeshes = {};
+  for (const type of Object.keys(HELMET_BUILDERS)) {
+    guardMeshes[type] = instanced(guardGeometry(type), count, 'guards:' + type, helmetMaterial);
+    group.add(guardMeshes[type]);
+  }
 
   const sleepTexture = createSleepTexture();
   const mistTexture = createMistTexture();
@@ -190,7 +194,6 @@ export function createMarkers(mapData, capitalTop, terrain) {
   const _e = new THREE.Euler();
   const _p = new THREE.Vector3();
   const _s = new THREE.Vector3();
-  const _c = new THREE.Color();
   const helmetOrder = {};
   let fortSlots = [];
   let lastTime = 0;
@@ -246,22 +249,24 @@ export function createMarkers(mapData, capitalTop, terrain) {
       mesh.boundingSphere = null; // für das Antippen neu berechnen
     }
 
-    // Forts + Schützen (statisch)
+    // Forts + Wächter (statisch)
+    const guardCount = {};
+    for (const type of Object.keys(guardMeshes)) guardCount[type] = 0;
     fortSlots.forEach((m, i) => {
       _m.makeTranslation(m.x, m.ground, m.z);
       fortMesh.setMatrixAt(i, _m);
       _q.setFromEuler(_e.set(0, 0.5, 0));
       _p.set(m.x, m.ground + FORT_TOP, m.z);
-      _s.setScalar(ARCHER_SCALE);
+      _s.setScalar(GUARD_SCALE);
       _m.compose(_p, _q, _s);
-      tunicMesh.setMatrixAt(i, _m);
-      archerMesh.setMatrixAt(i, _m);
-      tunicMesh.setColorAt(i, _c.setHex(CIV_COLORS[m.type]));
+      guardMeshes[m.type].setMatrixAt(guardCount[m.type]++, _m);
     });
-    for (const mesh of [fortMesh, tunicMesh, archerMesh]) {
-      mesh.count = fortSlots.length;
+    fortMesh.count = fortSlots.length;
+    fortMesh.instanceMatrix.needsUpdate = true;
+    fortMesh.boundingSphere = null;
+    for (const [type, mesh] of Object.entries(guardMeshes)) {
+      mesh.count = guardCount[type];
       mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.boundingSphere = null;
     }
     update(lastTime);
@@ -334,6 +339,6 @@ export function createMarkers(mapData, capitalTop, terrain) {
 
   return {
     group, sync, update,
-    pickables: [...Object.values(helmetMeshes), fortMesh, tunicMesh, archerMesh],
+    pickables: [...Object.values(helmetMeshes), fortMesh, ...Object.values(guardMeshes)],
   };
 }

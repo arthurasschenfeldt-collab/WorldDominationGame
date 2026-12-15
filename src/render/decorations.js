@@ -73,6 +73,7 @@ export function createDecorations(gen, mapData, terrain) {
       ry: opts.ry ?? (isBuilding ? Math.round(rng() * 4) * (Math.PI / 2) + (rng() - 0.5) * 0.3 : rng() * Math.PI * 2),
       s: opts.s ?? 0.85 + rng() * 0.3,
       color: opts.color,
+      territory: gen.locate(u, v), // für die Tönung in Besitzfarbe
     });
   };
 
@@ -188,5 +189,6 @@ export function createDecorations(gen, mapData, terrain) {
   }
 
   addCities(props, gen, mapData);
-  return props.build();
+  const group = props.build();
+  return { group, recolor: (owners, colors) => props.recolor(owners, colors) };
 }

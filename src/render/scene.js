@@ -4,6 +4,7 @@
  * Der Himmel-Verlauf kommt aus style.css – der Canvas ist transparent.
  */
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createBoard } from './board.js';
 import { createMapPainter } from './mapPainter.js';
 import { createDecorations } from './decorations.js';
@@ -34,9 +35,15 @@ export function createScene(canvas, gen, mapData) {
 
   const scene = new THREE.Scene();
 
+  // Weiche Umgebungsspiegelung (lässt Metall-Helme und Rüstungen glänzen)
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.4;
+  pmrem.dispose();
+
   // --- Licht ---------------------------------------------------------------
   // Himmel/Boden-Umgebungslicht: kühles Blau von oben, warmes Erdbraun von unten
-  scene.add(new THREE.HemisphereLight(0xc4d4ff, 0x7a5a3e, 1.15));
+  scene.add(new THREE.HemisphereLight(0xc4d4ff, 0x7a5a3e, 0.85));
 
   // Warme, tief stehende Abendsonne – wirft die Schatten der Gebäude
   const sun = new THREE.DirectionalLight(0xffc98f, 2.7);
@@ -63,9 +70,9 @@ export function createScene(canvas, gen, mapData) {
   const painter = createMapPainter(gen, mapData, 1024, terrain);
   const board = createBoard(painter, terrain);
   scene.add(board.group);
-  scene.add(board.shadow);
 
-  board.group.add(createDecorations(gen, mapData, terrain));
+  const decorations = createDecorations(gen, mapData, terrain);
+  board.group.add(decorations.group);
   const monuments = createMonuments(mapData);
   board.group.add(monuments.group);
   const markers = createMarkers(mapData, monuments.capitalTop, terrain);
@@ -81,5 +88,5 @@ export function createScene(canvas, gen, mapData) {
     clouds.update(timeSec);
   }
 
-  return { renderer, scene, board, painter, markers, update };
+  return { renderer, scene, board, painter, markers, decorations, update };
 }

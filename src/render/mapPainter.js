@@ -1,13 +1,15 @@
 /*
- * Malt die Gebietskarte als Textur – im Stil einer historischen Landkarte:
- *   - jedes Gebiet: Landschaftsfarbe gemischt mit der Besitzfarbe
- *     (neutral = helles Pergament-Grau)
- *   - kräftiges farbiges Band entlang der Gebietsgrenze
- *   - dunkle, fast schwarze Grenzlinien
- *   - Flüsse/Bucht, feine Papier-Körnung
+ * Malt die Gebietskarte als Textur – im Stil einer historischen Pergament-Landkarte:
+ *   - gealtertes Pergament (Flecken, Körnung, dunklere Ränder)
+ *   - Gebiete in gedeckter Besitzfarbe, kräftiges dunkleres Band an der Grenze,
+ *     neutrale Gebiete pergamentfarben
+ *   - dunkle, tuschige Grenzlinien
+ *   - Höhenlinien und Schraffur an den Bergen, Fels-/Schneetöne nach Höhe
+ *   - Flüsse und Küste mit Uferlinie und parallelen „Wellenlinien“ im Land
+ *   - Gebietsnamen in Kursivschrift
  *
- * Teure Schritte (welches Pixel gehört zu welchem Gebiet, Grenzabstand) laufen
- * nur einmal. Bei Besitzwechsel wird nur neu eingefärbt (paint).
+ * Teure Schritte (Pixel → Gebiet, Grenzabstand, Höhen, Flecken) laufen nur einmal.
+ * Bei Besitzwechsel wird nur neu eingefärbt (paint).
  * Zusätzlich: eine Leucht-Maske für das ausgewählte Gebiet (setSelected).
  */
 import * as THREE from 'three';
@@ -16,29 +18,60 @@ import { CIV_COLORS } from './palette.js';
 import { terrainColor } from './biomes.js';
 import { waterDepth } from './water.js';
 
-const BAND = 7;          // Breite des farbigen Grenzbands in Pixeln
-const INK = [34, 26, 22]; // Farbe der Grenzlinien
-const NEUTRAL_RGB = [205, 196, 172]; // Pergament-Grau für neutrale Gebiete
-const GLOW_RES = 256;    // Auflösung der Auswahl-Maske
+const BAND = 7;                        // Breite des Grenzbands in Pixeln
+const INK = [40, 28, 20];              // Tuschefarbe der Grenzlinien
+const PARCHMENT = [226, 206, 164];     // Grundton des Pergaments
+const WATER = [128, 162, 160];         // altes Karten-Blaugrün
+const GLOW_RES = 256;                  // Auflösung der Auswahl-Maske
+const CONTOUR_STEP = 0.055;            // Abstand der Höhenlinien (3D-Einheiten)
 
 const toRgb = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+
+/** Weiches Wert-Rauschen (für Pergament-Flecken), Ergebnis 0..1 je Pixel. */
+function stainNoise(R, seed) {
+  const rng = mulberry32(seed);
+  const out = new Float32Array(R * R);
+  for (const [cells, weight] of [[6, 0.5], [18, 0.3], [70, 0.2]]) {
+    const g = new Float32Array((cells + 1) * (cells + 1)).map(() => rng());
+    for (let y = 0; y < R; y++) {
+      const gy = (y / R) * cells;
+      const y0 = Math.floor(gy);
+      let fy = gy - y0;
+      fy = fy * fy * (3 - 2 * fy);
+      for (let x = 0; x < R; x++) {
+        const gx = (x / R) * cells;
+        const x0 = Math.floor(gx);
+        let fx = gx - x0;
+        fx = fx * fx * (3 - 2 * fx);
+        const W = cells + 1;
+        const a = g[y0 * W + x0];
+        const b = g[y0 * W + x0 + 1];
+        const c = g[(y0 + 1) * W + x0];
+        const d = g[(y0 + 1) * W + x0 + 1];
+        out[y * R + x] += weight * ((a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy);
+      }
+    }
+  }
+  return out;
+}
 
 /**
  * @param {{locate:(u,v)=>number}} gen    Ergebnis von generateMap()
  * @param {{territories:Array}} mapData   state.map
  * @param {number} resolution             Texturgröße in Pixeln
- * @param {{heightAt:(u,v)=>number}} terrain Höhenprofil (Fels-/Schneefarbe an Bergen)
+ * @param {{heightAt:(u,v)=>number}} terrain Höhenprofil
  */
 export function createMapPainter(gen, mapData, resolution, terrain) {
   const R = resolution;
   const P = R * R;
   const uvOf = (i) => (i + 0.5) / R * 2 - 1;
 
-  // --- 1) Pixel → Gebiet, Wasser, Körnung (einmalig) -------------------------
+  // --- 1) Pixel → Gebiet, Wasser, Höhe, Körnung (einmalig) --------------------------
   const pixId = new Int16Array(P);
   const water = new Float32Array(P);
-  const grain = new Uint8Array(P);
   const height = new Float32Array(P);
+  const grain = new Uint8Array(P);
   const rng = mulberry32(4242);
   for (let y = 0; y < R; y++) {
     const v = uvOf(y);
@@ -51,8 +84,9 @@ export function createMapPainter(gen, mapData, resolution, terrain) {
       grain[i] = Math.floor(rng() * 255);
     }
   }
+  const stain = stainNoise(R, 777);
 
-  // --- 2) Abstand zur nächsten Grenze in Pixeln (Breitensuche, gedeckelt) ------
+  // --- 2) Abstand zur nächsten Grenze in Pixeln (Breitensuche, gedeckelt) ------------
   const dist = new Uint8Array(P).fill(255);
   const queue = new Int32Array(P);
   let qh = 0;
@@ -79,6 +113,34 @@ export function createMapPainter(gen, mapData, resolution, terrain) {
     if (i < P - R && dist[i + R] > d) { dist[i + R] = d; queue[qt++] = i + R; }
   }
 
+  // --- 2b) Kartografische Linien (einmalig): Höhenlinien, Schraffur, Uferlinien -----
+  // Wert = Abdunklung 0..1
+  const lines = new Float32Array(P);
+  const pxPerUnit = R / 7; // Pixel pro 3D-Einheit
+  for (let y = 1; y < R - 1; y++) {
+    for (let x = 1; x < R - 1; x++) {
+      const i = y * R + x;
+      const h = height[i];
+      let dark = 0;
+      if (h > 0.03) {
+        // Höhenlinie: Stufenwechsel zum rechten/unteren Nachbarn
+        const lv = Math.floor(h / CONTOUR_STEP);
+        if (lv !== Math.floor(height[i + 1] / CONTOUR_STEP) || lv !== Math.floor(height[i + R] / CONTOUR_STEP)) dark = 0.45;
+        // Schraffur auf der lichtabgewandten Seite (Licht von Nordwest)
+        const shade = ((height[i + 1] - height[i - 1]) + (height[i + R] - height[i - R])) * pxPerUnit;
+        if (shade > 0.12 && (x + y) % 5 === 0) dark = Math.max(dark, Math.min(0.55, shade * 0.9));
+      }
+      // Uferlinien: parallele Wellenlinien im Land entlang des Wassers
+      const w = -water[i];
+      if (w > 0 && w < 0.05) {
+        for (const off of [0.012, 0.025, 0.038]) {
+          if (Math.abs(w - off) < 0.0022) dark = Math.max(dark, 0.35 * (1 - off / 0.05));
+        }
+      }
+      lines[i] = dark;
+    }
+  }
+
   // --- 3) Textur -------------------------------------------------------------------
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = R;
@@ -88,23 +150,26 @@ export function createMapPainter(gen, mapData, resolution, terrain) {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
 
-  const baseRgb = mapData.territories.map((t) => {
-    const c = terrainColor(t);
-    // THREE.Color ist linear → zurück nach sRGB für die Canvas-Pixel
-    return toRgb(c.getHex());
-  });
+  // Landschaftston je Gebiet, mit Pergament vermischt (gedeckte Kartenfarben)
+  const baseRgb = mapData.territories.map((t) => mix(PARCHMENT, toRgb(terrainColor(t).getHex()), 0.28));
+
+  // Namen: Position und Größe einmal berechnen
+  const labels = mapData.territories.map((t) => ({
+    text: t.name,
+    x: (t.anchor.u + 1) / 2 * R,
+    y: (t.anchor.v + 1) / 2 * R + (t.capitalOf ? 62 : 40),
+    size: t.capitalOf ? 21 : Math.max(13, Math.min(17, Math.round(t.area * 520))),
+    capital: !!t.capitalOf,
+  }));
 
   /**
    * Karte neu einfärben.
    * @param {Array<string|null>} owners Besitzer je Gebiets-id
    */
   function paint(owners) {
-    const ownerRgb = owners.map((o) => (o ? toRgb(CIV_COLORS[o]) : NEUTRAL_RGB));
-    const fills = baseRgb.map((base, id) => {
-      const oc = ownerRgb[id];
-      const k = owners[id] ? 0.42 : 0.5;
-      return [0, 1, 2].map((c) => base[c] * (1 - k) + oc[c] * k);
-    });
+    const ownerRgb = owners.map((o) => (o ? toRgb(CIV_COLORS[o]) : null));
+    const fills = baseRgb.map((base, id) => (ownerRgb[id] ? mix(base, ownerRgb[id], 0.5) : base));
+    const bands = baseRgb.map((base, id) => (ownerRgb[id] ? mix(ownerRgb[id], INK, 0.25) : mix(base, [150, 120, 85], 0.45)));
     const data = image.data;
     for (let i = 0; i < P; i++) {
       const id = pixId[i];
@@ -112,51 +177,67 @@ export function createMapPainter(gen, mapData, resolution, terrain) {
       let r;
       let g;
       let b;
-      if (d === 0) {
-        [r, g, b] = INK;
-      } else {
-        const f = fills[id];
-        r = f[0]; g = f[1]; b = f[2];
-        if (d <= BAND) {
-          // Farbiges Grenzband: nahe der Grenze kräftige Besitzfarbe
-          const oc = ownerRgb[id];
-          const s = owners[id] ? 0.75 * (1 - (d - 2) / (BAND - 1)) : 0.25 * (1 - (d - 2) / (BAND - 1));
-          const dark = owners[id] ? 0.82 : 0.7;
-          r = r * (1 - s) + oc[0] * dark * s;
-          g = g * (1 - s) + oc[1] * dark * s;
-          b = b * (1 - s) + oc[2] * dark * s;
-        }
-        // Berge: Fels nach oben, Schnee auf den Gipfeln
-        const h = height[i];
-        if (h > 0.12) {
-          const rock = Math.min(1, (h - 0.12) / 0.16) * 0.75;
-          r = r * (1 - rock) + 146 * rock; g = g * (1 - rock) + 138 * rock; b = b * (1 - rock) + 126 * rock;
-          if (h > 0.36) {
-            const snow = Math.min(1, (h - 0.36) / 0.06);
-            r = r * (1 - snow) + 245 * snow; g = g * (1 - snow) + 245 * snow; b = b * (1 - snow) + 248 * snow;
-          }
-        }
-        const w = water[i];
-        if (w > 0) {
-          // Wasser: dunkler zur Mitte, helles Ufer
-          const depth = Math.min(1, w / 0.03);
-          r = 70 - depth * 22; g = 140 - depth * 30; b = 170 - depth * 20;
-        } else if (w > -0.008) {
-          r = r * 0.85 + 230 * 0.15; g = g * 0.85 + 215 * 0.15; b = b * 0.85 + 170 * 0.15;
+      const f = fills[id];
+      r = f[0]; g = f[1]; b = f[2];
+      if (d <= BAND) {
+        // Kräftiges Grenzband, nach innen auslaufend
+        const k = (ownerRgb[id] ? 0.8 : 0.5) * (1 - Math.max(0, d - 1) / BAND);
+        const c = bands[id];
+        r += (c[0] - r) * k; g += (c[1] - g) * k; b += (c[2] - b) * k;
+      }
+      // Berge: Felston (sepia) nach oben, helle Schneekuppen
+      const h = height[i];
+      if (h > 0.12) {
+        const rock = Math.min(1, (h - 0.12) / 0.18) * 0.6;
+        r += (150 - r) * rock; g += (132 - g) * rock; b += (106 - b) * rock;
+        if (h > 0.37) {
+          const snow = Math.min(1, (h - 0.37) / 0.06);
+          r += (244 - r) * snow; g += (238 - g) * snow; b += (226 - b) * snow;
         }
       }
-      if (d === 1 || d === 2) {
-        const k = d === 1 ? 0.92 : 0.38; // weiche Kante der Grenzlinie (weniger Treppen)
-        r = r * (1 - k) + INK[0] * k; g = g * (1 - k) + INK[1] * k; b = b * (1 - k) + INK[2] * k;
+      // Linien (Höhenlinien, Schraffur, Ufer)
+      const ln = lines[i];
+      if (ln > 0) { r *= 1 - ln * 0.55; g *= 1 - ln * 0.6; b *= 1 - ln * 0.65; }
+      // Wasser mit dunkler Uferlinie
+      const w = water[i];
+      if (w > -0.003) {
+        if (w < 0.003) { r = INK[0] + 40; g = INK[1] + 45; b = INK[2] + 50; }
+        else {
+          const depth = Math.min(1, w / 0.035);
+          r = WATER[0] - depth * 30; g = WATER[1] - depth * 30; b = WATER[2] - depth * 22;
+          if ((i % R + Math.floor(i / R) * 2) % 9 === 0) { r -= 10; g -= 10; b -= 8; } // feine Wellen
+        }
       }
-      const gr = 0.94 + (grain[i] / 255) * 0.08; // Papier-Körnung
+      // Grenzlinie (weich auslaufend)
+      if (d <= 2) {
+        const k = d === 0 ? 1 : d === 1 ? 0.9 : 0.35;
+        r += (INK[0] - r) * k; g += (INK[1] - g) * k; b += (INK[2] - b) * k;
+      }
+      // Gealtertes Pergament: Flecken, Körnung, dunklere Kartenränder
+      const x = i % R;
+      const y = (i - x) / R;
+      const edge = Math.min(x, y, R - 1 - x, R - 1 - y) / R;
+      const age = (0.9 + stain[i] * 0.14) * (edge < 0.06 ? 0.82 + edge * 3 : 1) * (0.95 + (grain[i] / 255) * 0.07);
       const o = i * 4;
-      data[o] = Math.min(255, r * gr);
-      data[o + 1] = Math.min(255, g * gr);
-      data[o + 2] = Math.min(255, b * gr);
+      data[o] = Math.min(255, r * age);
+      data[o + 1] = Math.min(255, g * age * 0.985);
+      data[o + 2] = Math.min(255, b * age * 0.95);
       data[o + 3] = 255;
     }
     ctx.putImageData(image, 0, 0);
+
+    // Gebietsnamen in Kursivschrift mit hellem Rand (wie handgezeichnet)
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const l of labels) {
+      ctx.font = `${l.capital ? 'bold ' : 'italic '}${l.size}px Georgia, "Times New Roman", serif`;
+      const text = l.capital ? l.text.toUpperCase() : l.text;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(240, 225, 190, 0.75)';
+      ctx.strokeText(text, l.x, l.y);
+      ctx.fillStyle = 'rgba(48, 32, 20, 0.88)';
+      ctx.fillText(text, l.x, l.y);
+    }
     texture.needsUpdate = true;
   }
 

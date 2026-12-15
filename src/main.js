@@ -11,12 +11,14 @@ import { resolveRound } from './game/rules.js';
 import { visibleTroopIds } from './game/visibility.js';
 import { setResting, adjustTroops, randomOrders } from './game/devTools.js';
 import { createScene } from './render/scene.js';
+import { CIV_COLORS } from './render/palette.js';
 import { createCameraRig } from './render/camera.js';
 import { createTapPicker } from './ui/tapPicker.js';
 import { createTileInfo } from './ui/tileInfo.js';
 import { createDevPanel } from './ui/devPanel.js';
 
 const HINT_VISIBLE_MS = 7000;
+const THREE_DEG = 180 / Math.PI; // Radiant → Grad
 const VIEWERS = [...CIVILIZATIONS.map((c) => c.id), null]; // null = alles sehen
 
 /** Neues Spiel: Startzustand, Forts automatisch gesetzt, Schlaf-Demo aktiv. */
@@ -46,7 +48,7 @@ function start() {
     window.showGameError?.('3D-Grafik (WebGL) konnte nicht gestartet werden: ' + err.message);
     return;
   }
-  const { renderer, scene, board, painter, markers, update: updateScene } = view;
+  const { renderer, scene, board, painter, markers, decorations, update: updateScene } = view;
   const rig = createCameraRig(canvas, board.size);
 
   let viewer = 'rome';
@@ -98,6 +100,7 @@ function start() {
     const key = owners.join(',');
     if (key !== paintedOwners) {      // Karte nur bei Besitzwechsel neu malen
       painter.paint(owners);
+      decorations.recolor(owners, CIV_COLORS); // Häuser & Mauern in Besitzfarbe
       paintedOwners = key;
     }
     markers.sync(state, visibleTroopIds(state, viewer));
@@ -152,22 +155,29 @@ function start() {
 
   // --- HUD ------------------------------------------------------------------
   document.getElementById('btn-reset-view')?.addEventListener('click', () => rig.resetView());
+  document.getElementById('btn-compass')?.addEventListener('click', () => rig.resetNorth());
+  const compassRose = document.getElementById('compass-rose');
   const hint = document.getElementById('hud-hint');
   setTimeout(() => hint?.classList.add('is-hidden'), HINT_VISIBLE_MS);
 
   // --- Render-Schleife ------------------------------------------------------
   const startTime = performance.now();
+  let lastT = 0;
   renderer.setAnimationLoop(() => {
     const t = (performance.now() - startTime) / 1000;
+    const dt = Math.min(0.1, t - lastT);
+    lastT = t;
     updateScene(t);
-    rig.update();
+    rig.update(dt);
+    // Kompass-Rose dreht mit der Kamera (Norden zeigt immer zur Karten-Nordkante)
+    compassRose?.setAttribute('transform', `rotate(${THREE_DEG * rig.getAzimuth()} 20 20)`);
     renderer.render(scene, rig.camera);
   });
 
   // Für Browser-Tests/Fehlersuche
   window.__game = {
     getState: () => state, select, getSelected: () => selectedId,
-    getViewer: () => viewer, idAt: painter.idAt,
+    getViewer: () => viewer, idAt: painter.idAt, getAzimuth: () => rig.getAzimuth(),
   };
   window.__gameStarted = true; // Signal an den Fehler-Banner-Wächter
 }

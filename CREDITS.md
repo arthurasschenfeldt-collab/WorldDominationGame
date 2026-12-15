@@ -2,7 +2,7 @@
 
 ## Three.js
 - Version 0.170.0, geladen über https://cdn.jsdelivr.net/npm/three@0.170.0/
-- Verwendet: `three` (Kern), `MapControls`, `RoundedBoxGeometry`, `BufferGeometryUtils`
+- Verwendet: `three` (Kern), `MapControls`, `RoundedBoxGeometry`, `BufferGeometryUtils`, `RoomEnvironment`
 - Lizenz: **MIT**, Copyright © 2010–2024 three.js authors
 - https://github.com/mrdoob/three.js/blob/dev/LICENSE
 

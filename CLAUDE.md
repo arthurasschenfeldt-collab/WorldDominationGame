@@ -55,24 +55,30 @@ src/render/              Three.js-Darstellung
   biomes.js              Landschaft je Gebiet (Base = Zivilisation, neutral → nächste Ecke)
   terrain.js             Höhenprofil (Hügel/Berge, flach um Anker/Hauptstadt/Wasser/Rand): heightAt, slopeAt, peaks
   water.js               Nil, Euphrat, Ägäis-Bucht (nur Optik), waterDepth(), riverPoint()
-  mapPainter.js          malt die Karte als 1024²-Textur (Besitzfarbe, Grenzband, weiche dunkle Linien,
-                         Fels/Schnee nach Höhe), paint(owners), setSelected(id) (Leucht-Maske), idAt(u,v)
+  mapPainter.js          malt die Karte als 1024²-Pergament-Textur (Flecken, gedeckte Besitzfarben, Grenzband,
+                         Tuschelinien, Höhenlinien/Schraffur, Uferlinien, Gebietsnamen),
+                         paint(owners), setSelected(id) (Leucht-Maske), idAt(u,v)
   geometryUtils.js       part()/mergeParts(): Grundformen → 1 Geometrie mit Vertex-Farben; bevelBox, lathe
-  board.js               Sockel + Gelände-Mesh (200² Segmente, Textur, Auswahl über emissiveMap)
-  decorations.js         Deko je Gebiet auf Geländehöhe (Baumgruppen, Weiler, Gehöfte, Felsen, Bergwald), Boote
-  cities.js              Hauptstädte: Häuserringe, Stadtmauer + Türme, Hafenstege (Ägypten)
+  board.js               flaches Brett: Gelände-Mesh (200² Segmente, Textur, Auswahl über emissiveMap),
+                         dünne Platte, Nussholz-Rahmen mit Goldeinlage, Messingecken, Kompass-Medaillon
+  decorations.js         Deko je Gebiet auf Geländehöhe (Baumgruppen, Weiler, Gehöfte, Felsen, Bergwald), Boote;
+                         gibt { group, recolor(owners, colors) } zurück
+  cities.js              Hauptstädte: 4 Häuserringe (abgestufte Höhen), Hauptstraßen, Mauer mit Toren/Türmen, Hafen
   props.js               feine Kleinmodelle (bevelBox/lathe) + grauer Wehrturm (FORT_TOP) + PropLayer
+                         (merkt sich das Gebiet je Gebäude, recolor() tönt in Besitzfarbe)
   monuments.js           4 Wahrzeichen (verkleinert) am Hauptstadt-Anker + Flaggen, capitalTop
-  helmets.js             5 Helme als Drehformen + Schütze (archerTunic getönt, archerDetails)
-  clouds.js              Wolken-Horizont (InstancedMesh-Ballen + Nebel-Sprites), außerhalb des Bretts
+  helmets.js             realistische Helme (Galea, Nemes, korinthisch, Spangenhelm) + neutraler Marker,
+                         helmetMaterial (metallisch), guardGeometry(owner) = gerüsteter Turmwächter
+  clouds.js              Wolken: Kranz um den Rahmen, Decke darunter, ziehender Horizont, Nebel-Sprites
   markers.js             sync(state, visibleIds): Helme (nur >0), Zahlen mit Aufpoppen, Nebel-„?“,
-                         Forts + Schützen mit „15+X“, Zzz – alles auf Geländehöhe
-  scene.js               Renderer, Licht, baut alles zusammen
-  camera.js              MapControls mit harten Grenzen; Kamera sieht Ebene 1 (Sprites)
+                         Forts + Wächter (je Besitzer) mit „15+X“, Zzz – alles auf Geländehöhe
+  scene.js               Renderer, Licht, Umgebungsspiegelung (RoomEnvironment), baut alles zusammen
+  camera.js              MapControls: freie 360°-Drehung + Twist-Geste, Neigungs-/Zoom-/Pan-Grenzen,
+                         resetNorth() (Kompass), getAzimuth(); Kamera sieht Ebene 1 (Sprites)
 
 src/ui/                  DOM-Oberfläche
   errorBanner.js         Fehler-Banner (klassisches Skript, kein Modul)
-  tapPicker.js           Tap-Erkennung (≤12 px, ≤450 ms, 1 Finger) + Raycast → Gebiets-id (über painter.idAt)
+  tapPicker.js           Tap-Erkennung (≤12 px, ≤550 ms, 1 Finger) + Raycast → Gebiets-id (über painter.idAt)
   tileInfo.js            Info-Karte zum gewählten Gebiet (nebel-bewusst)
   devPanel.js            🧪 Vorschau-Panel (Ansicht wechseln, Testrunde, Schlaf, Truppen, Neues Spiel)
 
@@ -91,7 +97,9 @@ vendor/                  später: Three.js lokal für die Offline-PWA
 - **Höhen:** Alles, was auf der Karte steht, nutzt `TILE_TOP + terrain.heightAt(u, v)`. Gelände ist rein optisch.
 - **Fort-Regel:** `troops` sind immer bewegliche Truppen. Die feste Grundstärke kommt nur über `defenseOf()` (Hauptstadt 25, Fort 15) in den Kampf und steht nie in `troops`.
 - **Performance:** Wiederkehrendes als InstancedMesh, Modelle mit `mergeParts` verschmelzen, Pixelratio ≤ 2, nur 1 schattenwerfendes Licht. Karten-Textur nur bei Besitzwechsel neu malen (~1 Mio. Pixel).
-- `window.__game` (getState/select/getSelected/getViewer/idAt) ist nur für Browser-Tests gedacht.
+- **Besitzwechsel:** main.js ruft `painter.paint(owners)` und `decorations.recolor(owners, CIV_COLORS)` gemeinsam auf.
+- **Kompass-Knopf** (`#btn-compass` in index.html): Die SVG-Rose wird jedes Bild um `rig.getAzimuth()` gedreht.
+- `window.__game` (getState/select/getSelected/getViewer/idAt/getAzimuth) ist nur für Browser-Tests gedacht.
 
 ## Testen ohne Computer
 - Nach dem Push 1–2 Minuten warten, dann die Pages-URL im Safari/Chrome öffnen (ggf. neu laden).
@@ -118,6 +126,13 @@ vendor/                  später: Three.js lokal für die Offline-PWA
   - Graue Wehrtürme mit „15+X“.
   - Fort-Regel präzisiert: Grundstärke 15 statisch, alles darüber beweglich.
   - `tests.html` mit 51 Tests.
+- **2. Upgrade (historischer Brettspiel-Look) abgeschlossen:**
+  - Flaches Brett mit Holzrahmen, dichter Wolkenkranz.
+  - Pergament-Karte mit Höhenlinien, Schraffur, Uferlinien und Namen.
+  - Realistische Helme nach Referenzbildern, gerüstete Wächter in Besitzfarbe.
+  - Gebäude in Besitzfarbe getönt, detailliertere Hauptstädte.
+  - Freie 360°-Drehung mit Twist-Geste und Kompass-Knopf.
+  - Regeln unverändert, 51 Tests.
 
 ## Nächste Session: Meilenstein 4 – Spielbare Partie gegen 3 KIs
 1. **Spielstart:** Fort-Platzierung per Tippen (2 Forts, `canPlaceFort`/`placeFort`), KIs setzen mit `autoFortChoice`.
