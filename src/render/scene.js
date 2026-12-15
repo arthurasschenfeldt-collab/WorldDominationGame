@@ -5,16 +5,17 @@
  */
 import * as THREE from 'three';
 import { createBoard } from './board.js';
-import { createDecorations, tileBaseColor } from './decorations.js';
+import { createMapPainter } from './mapPainter.js';
+import { createDecorations } from './decorations.js';
 import { createMonuments } from './monuments.js';
 import { createMarkers } from './markers.js';
-import { createSelection } from './selection.js';
 
 /**
  * @param {HTMLCanvasElement} canvas
- * @param {{ gridSize: number, tiles: Array }} layout aus createMapLayout()
+ * @param {object} gen     Ergebnis von generateMap() (Formen der Gebiete)
+ * @param {object} mapData state.map (Anker, Hauptstädte …)
  */
-export function createScene(canvas, layout) {
+export function createScene(canvas, gen, mapData) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
@@ -56,27 +57,23 @@ export function createScene(canvas, layout) {
   scene.add(rim);
 
   // --- Brett & Inhalt ----------------------------------------------------------
-  const n = layout.gridSize;
-  const colors = layout.tiles.map((t) => tileBaseColor(t, n));
-  const board = createBoard(n, colors);
+  const painter = createMapPainter(gen, mapData, 1024);
+  const board = createBoard(painter);
   scene.add(board.group);
   scene.add(board.shadow);
 
-  board.group.add(createDecorations(layout));
-  const monuments = createMonuments(n);
+  board.group.add(createDecorations(gen, mapData));
+  const monuments = createMonuments(mapData);
   board.group.add(monuments.group);
-  const markers = createMarkers(n, monuments.capitalTop);
+  const markers = createMarkers(mapData, monuments.capitalTop);
   board.group.add(markers.group);
-  const selection = createSelection(n);
-  board.group.add(selection.object);
 
   /** Pro Frame aufrufen (Zeit in Sekunden). */
   function update(timeSec) {
     board.update(timeSec);
     monuments.update(timeSec);
     markers.update(timeSec);
-    selection.update(timeSec);
   }
 
-  return { renderer, scene, board, markers, selection, update };
+  return { renderer, scene, board, painter, markers, update };
 }

@@ -1,9 +1,9 @@
 /*
- * Info-Karte zum angetippten Feld (unten links).
- * Zeigt: Feldname, Besitzer, Truppen, Ruhe-Zustand, Hauptstadt/Fort-Bonus.
+ * Info-Karte zum angetippten Gebiet (unten links).
+ * Zeigt: Name, Besitzer, Truppen (oder „?“ im Nebel), Ruhe, Produktion,
+ * Hauptstadt-/Fort-Infos und Zahl der Nachbarn.
  */
 import { getCiv } from '../game/civilizations.js';
-import { tileName } from '../game/map.js';
 import { CIV_COLORS } from '../render/palette.js';
 
 export function createTileInfo(root, config, onClose) {
@@ -36,25 +36,37 @@ export function createTileInfo(root, config, onClose) {
     list.append(dt, dd);
   }
 
-  /** Info zu einem Feld zeigen (tile = Eintrag aus state.tiles) oder ausblenden (null). */
-  function show(tile) {
-    if (!tile) {
+  /**
+   * @param {object|null} state  Spielzustand (null = ausblenden)
+   * @param {number|null} id     Gebiets-id
+   * @param {boolean} visible    darf der Betrachter die Truppenzahl sehen?
+   */
+  function show(state, id, visible) {
+    if (!state || id === null) {
       panel.hidden = true;
       return;
     }
-    const civ = getCiv(tile.owner);
-    title.textContent = 'Feld ' + tileName(tile.x, tile.y);
-    title.style.setProperty('--civ-color', '#' + CIV_COLORS[tile.owner || 'neutral'].toString(16).padStart(6, '0'));
+    const t = state.territories[id];
+    const info = state.map.territories[id];
+    const civ = getCiv(t.owner);
+    title.textContent = info.name;
+    title.style.setProperty('--civ-color', '#' + CIV_COLORS[t.owner || 'neutral'].toString(16).padStart(6, '0'));
 
     list.replaceChildren();
     row('Besitzer', civ ? civ.name : 'Neutral');
-    row('Truppen', String(tile.troops));
-    row('Ruhend', tile.resting > 0 ? `${tile.resting} 💤 (dürfen diese Runde nicht weiterziehen)` : 'nein');
-    if (tile.capital) row('Hauptstadt', `+${config.capitalDefenseBonus} Verteidigung`);
-    if (tile.fort) row('Fort', `+${config.fortStrength} Verteidigung`);
-    if (tile.region !== 'neutral' && tile.region !== tile.owner) {
-      row('Startgebiet von', getCiv(tile.region).name);
+    if (visible) {
+      row('Truppen', t.troops === 0 ? '0 (kein Helm)' : String(t.troops));
+      if (t.resting > 0) row('Ruhend', `${t.resting} 💤 (dürfen diese Runde nicht weiterziehen)`);
+    } else {
+      row('Truppen', '? (im Nebel – grenzt nicht an dein Gebiet)');
     }
+    row('Produktion', `+${info.production} pro Runde`);
+    if (info.capitalOf) {
+      row('Hauptstadt', `${getCiv(info.capitalOf).name} · +${config.capitalDefenseBonus} Mauer-Verteidiger`);
+    }
+    if (t.fort) row('Fort', 'Schütze auf dem Turm · Besatzung ist statisch');
+    if (info.homeOf && info.homeOf !== t.owner) row('Start-Base von', getCiv(info.homeOf).name);
+    row('Nachbarn', `${info.neighbors.length} Gebiete`);
     panel.hidden = false;
   }
 

@@ -13,9 +13,8 @@ import {
   part, mergeParts, box, cyl, hemisphere, ico, cone, pyramid, gableRoof, vertexColorMaterial,
 } from './geometryUtils.js';
 import { CIV_COLORS, MAT } from './palette.js';
-import { TILE_TOP, tileCenter } from './layout3d.js';
+import { TILE_TOP, uvToLocal } from './layout3d.js';
 import { CIVILIZATIONS } from '../game/civilizations.js';
-import { cornerCell } from '../game/map.js';
 
 // ---- Rom: Amphitheater ------------------------------------------------------
 
@@ -225,19 +224,20 @@ function createFlag(color) {
 }
 
 /**
- * Baut alle Monumente (an den Hauptstadt-Feldern).
+ * Baut alle Monumente (am Anker jedes Hauptstadt-Gebiets).
+ * @param {{territories:Array}} mapData state.map
  * @returns {{ group: THREE.Group, capitalTop: Map<number, number>, update: (t:number)=>void }}
- *   capitalTop: Feld-id → Höhe der Monument-Spitze (für den Helm darüber)
+ *   capitalTop: Gebiets-id → Höhe der Monument-Spitze (für den Helm darüber)
  */
-export function createMonuments(gridSize) {
+export function createMonuments(mapData) {
   const group = new THREE.Group();
   group.name = 'monuments';
   const flags = [];
   const capitalTop = new Map();
 
   CIVILIZATIONS.forEach((civ, i) => {
-    const cell = cornerCell(civ.corner, gridSize);
-    const c = tileCenter(cell.x, cell.y, gridSize);
+    const capital = mapData.territories.find((t) => t.capitalOf === civ.id);
+    const c = uvToLocal(capital.anchor.u, capital.anchor.v);
     const m = BUILDERS[civ.id]();
 
     const mesh = new THREE.Mesh(m.geometry, vertexColorMaterial);
@@ -252,7 +252,7 @@ export function createMonuments(gridSize) {
     group.add(flag.group);
     flags.push({ flag, phase: i * 1.7 });
 
-    capitalTop.set(cell.y * gridSize + cell.x, TILE_TOP + m.topY);
+    capitalTop.set(capital.id, TILE_TOP + m.topY);
   });
 
   function update(t) {

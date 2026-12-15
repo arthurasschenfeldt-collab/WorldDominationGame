@@ -1,6 +1,6 @@
 # Game Design – WorldDominationGame
 
-> Verbindliche Spielspezifikation. Programmiert wird schrittweise nach der Roadmap (Kapitel 10).
+> Verbindliche Spielspezifikation. Programmiert wird schrittweise nach der Roadmap (Kapitel 12).
 > Zahlenwerte stehen zentral in `src/game/config.js`. Bei Abweichungen gilt `config.js`.
 
 ---
@@ -8,15 +8,18 @@
 ## 1. Grundprinzip
 
 - Taktisches 3D-Gebietseroberungsspiel („Capture the Flag“) für iPad und Handy im Browser.
-- Spielfeld: schwebendes Diorama-Brett mit **7×7 = 49 Gebieten** (`gridSize`, konfigurierbar).
-- 4 Zivilisationen (1 Mensch + 3 KIs, später Multiplayer) starten in den 4 Ecken.
-- Alle Felder produzieren gleich viele Truppen. Es gibt keinen Geländebonus, nur **Hauptstadt** und **Forts** geben Verteidigungsboni.
+- Spielfeld: schwebendes Diorama-Brett mit **45 organisch geformten Gebieten** unterschiedlicher Größe. Die Grenzen sind dunkel wie auf einer historischen Landkarte.
+- 4 Zivilisationen (1 Mensch + 3 KIs, später Multiplayer) starten in den 4 festen Ecken mit je **7 Gebieten**. Die Mitte ist neutral.
+- **Fairness durch Spiegel-Symmetrie:** Die Karte ist an beiden Achsen gespiegelt. Alle Zivilisationen haben exakt gleiche Gebiete, Startwerte und Nachbarschaften.
+- Gebiete produzieren je nach Größe unterschiedlich viele Truppen (Kapitel 5). Verteidigungsboni gibt es nur durch **Hauptstadt** und **Forts**.
 - Ziel: Die Hauptstädte der Gegner erobern. Wer als Letzter übrig bleibt, gewinnt.
 
-### Koordinaten
+### Karte & Koordinaten (seit M3)
 
-- Gebiet `(x, y)` mit `x, y ∈ 0 … gridSize−1`, Nummer `id = y * gridSize + x`.
-- Nachbarn sind nur die 4 Felder horizontal und vertikal, nicht diagonal.
+- Erzeugt von `src/game/mapgen.js` aus festen Saatpunkten (`mapSeed`): gewichtete Voronoi-Zellen mit leichter Sinus-Verwirbelung → organische Grenzen.
+- Normierte Koordinaten `u` (West → Ost) und `v` (Nord → Süd), beide von −1 bis +1.
+- Jedes Gebiet hat eine `id` (0 … 44), einen Namen, eine Fläche, eine Produktion, einen **Anker** (Platz für Helm/Fort/Monument) und eine **Nachbarliste**.
+- **Nachbarn** sind Gebiete mit einer gemeinsamen Grenze, bloße Eck-Berührungen zählen nicht. Ein Zug geht immer genau zu einem Nachbarn.
 
 ---
 
@@ -50,18 +53,19 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 
 ## 4. Spielaufbau
 
-- Jede Zivilisation startet mit einem **2×2-Startgebiet** in ihrer Ecke (`startAreaSize`).
-- Die **Hauptstadt** liegt auf dem äußersten Eckfeld des Startgebiets (Annahme).
-- Alle anderen Felder sind **neutral** und haben neutrale Truppen (`neutralStartTroops`).
-- Startgebiete beginnen mit `startTroopsPerTile` Truppen pro Feld.
-- **Fort-Platzierung:** Vor der ersten Runde platziert jeder Spieler **2 Forts** (`fortsPerPlayer`). Details siehe Kapitel 9.
+- Jede Zivilisation startet mit einer **Base aus 7 Gebieten** in ihrer Ecke. Die **Hauptstadt** ist das Eckgebiet.
+- **Gleiche Start-Truppen für alle:** `startTroopsTotal` = 30. Davon stehen 8 in der Hauptstadt, der Rest wird gleichmäßig auf die 6 übrigen Base-Gebiete verteilt (4/4/4/4/3/3).
+- Die **neutrale Mitte** (17 Gebiete) hat überwiegend `0` Truppen, vereinzelt 1–2 (`neutralWeakChance`, `neutralWeakMax`). Die Verteilung ist ebenfalls gespiegelt.
+- **Fort-Platzierung (Phase `setup`):** Jeder Spieler baut **2 Forts** auf eigenen Base-Gebieten außer der Hauptstadt. Jedes Fort bringt **15 Truppen Besatzung** (`fortStrength`) mit. Erst danach beginnt die Planungsphase.
+  - In M3 setzen alle Spieler ihre Forts automatisch an die Front (Gebiete mit den meisten Nachbarn außerhalb der Base). Die Auswahl per Tippen folgt in M4.
 
 ---
 
 ## 5. Truppen & Bewegung
 
-- `0` Truppen auf einem Gebiet sind erlaubt. Ein solches Feld ohne Fort und ohne Hauptstadt wird **ohne Kampf** eingenommen.
-- Ein Zug geht immer **genau 1 Feld weit**, horizontal oder vertikal.
+- `0` Truppen auf einem Gebiet sind erlaubt. Ein solches Gebiet ohne Hauptstadt wird **ohne Kampf** eingenommen.
+- Ein Zug geht immer **genau 1 Schritt** in ein direkt benachbartes Gebiet.
+- **Truppen im Fort sind statisch:** Sie können nicht ziehen und dienen nur der Verteidigung. Truppen dürfen aber in ein eigenes Fort hineinziehen; dann sind auch sie statisch.
 - **Verschieben auf ein eigenes Nachbarfeld:**
   - Die Truppenanzahl wird per Auswahlbutton gewählt. Man darf auch alle Truppen abziehen, sodass das Startfeld bei `0` steht.
   - Im Zielfeld werden die Truppen addiert.
@@ -69,7 +73,11 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
   - Dafür braucht es mindestens 1 Truppe (`minAttackTroops`).
   - Vor dem Auslösen wird die **gegnerische Truppenstärke** angezeigt (inkl. Fort- bzw. Hauptstadt-Bonus).
 - **Bestätigung:** Jeder Befehl wird mit einem **Haken (✓)** bestätigt. Danach ist er **nicht mehr einzeln abbrechbar**.
-- **Truppenproduktion:** Jedes eigene Feld erzeugt zu Beginn jeder Runde `productionPerTile` neue Truppen (Annahme). Neutrale Felder produzieren nichts.
+- **Truppenproduktion** (am Ende jeder Runde, je eigenem Gebiet):
+  - Hauptstadt: `capitalProduction` = +2.
+  - Große Gebiete (Fläche ≥ 1,2 × Median): `productionLarge` = +2.
+  - Alle anderen Gebiete: `productionBase` = +1.
+  - Neutrale Gebiete produzieren nichts.
 
 ### Ruhe-Regel
 
@@ -95,7 +103,7 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 
 ```js
 // Beispiel eines Befehls (reines JSON)
-{ orderSeq: 17, playerId: 2, from: 23, to: 24, troops: 5, placedAtMs: 8420 }
+{ orderSeq: 17, playerId: 'rome', from: 23, to: 31, troops: 5, placedAtMs: 8420 }
 ```
 
 - Mensch, KI und später Netzwerk-Spieler erzeugen **dieselben** Befehle über dieselbe Funktion.
@@ -123,9 +131,8 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 
 ### Hauptstadt & Forts
 
-- **Fort:** Kampfstärke = **15 Truppen** (`fortStrength`).
-- **Hauptstadt:** großer Verteidigungsbonus (`capitalDefenseBonus`, vorläufig 25).
-- Umsetzung (Annahme): Der Bonus zählt in jedem Kampf als zusätzliche **„Mauer-Verteidiger“**. Sie müssen zuerst besiegt werden, danach kämpfen die echten Truppen. Mauer-Verteidiger erholen sich vollständig vor jedem neuen Kampf.
+- **Fort (seit M3):** Beim Bau erhält das Gebiet **15 Truppen Besatzung** (`fortStrength`). Diese und alle Truppen im Fort sind **statisch**: Sie verteidigen, können aber nicht ziehen. Wer ein Fort erobert, übernimmt es; seine überlebenden Angreifer werden die neue (statische) Besatzung.
+- **Hauptstadt:** großer Verteidigungsbonus (`capitalDefenseBonus` = 25) in Form von **„Mauer-Verteidigern“**. Sie fallen im Kampf zuerst, danach kämpfen die echten Truppen. Vor jedem neuen Kampf erholen sie sich vollständig. Eine Hauptstadt mit 0 Truppen muss deshalb trotzdem erobert werden.
 
 ---
 
@@ -142,30 +149,39 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 
 | # | Thema | Getroffene Annahme | Offen / später klären |
 |---|---|---|---|
-| A1 | **Fort-Platzierung** | Vor Runde 1 gibt es eine eigene Platzierungsphase (gleiche Zeit wie eine Runde). Forts kommen nur auf eigene Felder, nicht auf die Hauptstadt und nicht zwei auf dasselbe Feld. Die KI platziert automatisch. | Sollen Forts auch später (z. B. per Ereignis) gebaut werden können? |
-| A2 | **Fort bei Eroberung** | Das Fort bleibt stehen und gehört danach dem Eroberer (sein Bonus wirkt dann für ihn). | Alternativ: Das Fort wird bei Eroberung zerstört. |
-| A3 | **Wie wirkt der Fort-/Hauptstadt-Bonus?** | Als zusätzliche Mauer-Verteidiger in jedem Kampf (siehe Kapitel 7). Ein Fort-Feld mit 0 Truppen muss deshalb trotzdem erobert werden. | Feinjustierung der Werte nach Testspielen. |
+| A1 | **Fort-Platzierung** | Phase `setup` vor Runde 1. Forts nur auf eigene Gebiete, nicht auf die Hauptstadt, höchstens 1 pro Gebiet. KI und (in M3) alle Spieler setzen automatisch an die Front. | Sollen Forts auch später (z. B. per Ereignis) gebaut werden können? |
+| A2 | **Fort bei Eroberung** | Das Fort bleibt stehen und gehört danach dem Eroberer. Seine überlebenden Angreifer werden die neue statische Besatzung. | Alternativ: Das Fort wird bei Eroberung zerstört. |
+| A3 | **Fort-Stärke 15** | *(geändert in M3)* Die 15 sind **echte, statische Besatzungstruppen**, die beim Bau dazukommen. Die Hauptstadt hat dagegen 25 **Mauer-Verteidiger**, die sich nach jedem Kampf erholen. | Sollen Forts zusätzlich Mauer-Verteidiger bekommen? |
 | A4 | **Runde zurücksetzen** | Vor „Fertig“ darf der Spieler **alle** Befehle dieser Runde auf einmal zurücksetzen (Button „Runde zurücksetzen“). Einzelne Befehle bleiben unwiderruflich. Die `orderSeq` neuer Befehle richtet sich nach ihrem neuen Zeitpunkt. | Soll das in Multiplayer erlaubt bleiben? |
 | A5 | **Zeitpunkte der KI-Befehle** | Die KIs berechnen ihre Befehle sofort, bekommen aber **simulierte Klickzeitpunkte** über die 30 s verteilt (per PRNG, je nach Persönlichkeit: Aggressiv eher früh, Vorsichtig eher spät). Sonst wäre die KI immer „schneller“. | – |
-| A6 | **Truppenproduktion** | +1 pro eigenem Feld und Runde, zu Rundenbeginn. Hauptstadt und Forts produzieren nicht mehr als andere Felder. | Wert nach Testspielen anpassen. |
-| A7 | **Startwerte** | 5 Truppen pro Startfeld, 3 Truppen pro neutralem Feld. | – |
-| A8 | **Ecken-Zuordnung** | **Fest:** Rom NW (A1), Ägypten NO (G1), Griechenland SW (A7), Babylon SO (G7). „Zufall“ wählt die Zivilisation, die Ecke ergibt sich daraus. | Soll die Kamera beim Start auf die eigene Ecke blicken? (Karte bleibt immer gleich.) |
+| A6 | **Truppenproduktion** | *(geändert in M3)* Am **Ende** jeder Runde: Hauptstadt +2, große Gebiete +2, sonst +1. Forts produzieren wie ihr Gebiet; die Truppen kommen in die statische Besatzung. | Werte nach Testspielen anpassen. |
+| A7 | **Startwerte** | *(geändert in M3)* 30 Truppen je Spieler (Hauptstadt 8, Rest 4/4/4/4/3/3). Neutral meist 0, ca. 30 % der Gebiete mit 1–2 Truppen (gespiegelt). | – |
+| A8 | **Ecken-Zuordnung** | **Fest:** Rom NW, Ägypten NO, Griechenland SW, Babylon SO. „Zufall“ wählt die Zivilisation, die Ecke ergibt sich daraus. | Soll die Kamera beim Start auf die eigene Ecke blicken? (Karte bleibt immer gleich.) |
 | A9 | **Mehrere Befehle vom selben Feld** | Erlaubt, solange verfügbare Truppen übrig sind (z. B. 3 nach Norden und 2 nach Osten). | – |
 | A10 | **Zufallsereignisse** | Höchstens 1 Ereignis pro Runde mit Chance `eventChancePerRound` (25 %), angewendet nach der Ausführphase. | – |
 | A11 | **Spielende ohne Sieger** | Sicherheitsgrenze `maxRounds`. Danach gewinnt, wer die meisten Gebiete hat. | – |
 | A12 | **Neutrale Felder** | Neutrale Truppen greifen nie an und wachsen nicht. | – |
-| A13 | **Feldnamen** | Wie beim Schach: Spalte A–G (links → rechts), Zeile 1–7 (hinten → vorne). A1 = Rom-Hauptstadt. | – |
+| A13 | **Gebietsnamen** | *(geändert in M3)* Base-Gebiete tragen historische Namen (z. B. Roma, Latium …; Memphis, Gizeh …; Athen, Attika …; Babylon, Ur …), die Mitte erfundene Namen (z. B. „Nebelhügel“). | – |
 | A14 | **Landschaft ist rein optisch** | Startgebiete zeigen die Landschaft ihrer Zivilisation. Neutrale Felder sind schlicht und nehmen zur nächsten Ecke hin deren Stil an. Kein Feld bekommt dadurch einen Bonus. | Soll sich die Optik eines Feldes nach einer Eroberung ändern? Bisher zeigen nur Helm, Zahlen-Schild und Farbe den Besitzer. |
-| A15 | **Hauptstadt-Feld** | Das Monument steht auf dem 1×1-Hauptstadtfeld (Eckfeld). Die anderen 3 Startfelder zeigen passende Bauten (z. B. Nil mit Booten, Äcker mit Fluss). | – |
-| A16 | **Demo-Zustand (nur M2)** | Die Vorschau setzt pro Zivilisation **1 Demo-Fort** auf das Startfeld diagonal zur Hauptstadt. Neutrale Felder bekommen zufällig 0–5 Truppen. Echte Startwerte und die Platzierung von 2 Forts folgen ab M3/M4. | – |
+| A15 | **Hauptstadt-Gebiet** | Das Monument steht am Anker des Hauptstadt-Gebiets (Eckgebiet). | – |
+| A16 | **Vorschau-Zustand** | *(ersetzt in M3)* Die Startseite zeigt den echten Startzustand mit automatisch gesetzten Forts. Zusätzlich ruht als Demo je Zivilisation ein Base-Gebiet. | – |
 | A17 | **Anzeige der Ruhe-Regel** | Ruht mindestens 1 Truppe, erscheint „Zzz“ über dem Helm und der Helm kippt schläfrig zur Seite. Die Info-Karte nennt die Zahl der ruhenden Truppen. | – |
-| A18 | **Antippen** | Ein kurzer Tap wählt ein Feld (Hervorhebung + Info-Karte). Ein erneuter Tap auf dasselbe Feld oder ein Tap daneben hebt die Auswahl auf. Ziehen und 2-Finger-Gesten wählen nichts aus. | Ab M4 öffnet der Tap das Befehlsmenü (Ziehen/Angreifen). |
+| A18 | **Antippen** | Ein kurzer Tap wählt ein Gebiet: Es leuchtet pulsierend auf, und die Info-Karte erscheint. Ein erneuter Tap auf dasselbe Gebiet oder ein Tap daneben hebt die Auswahl auf. Ziehen und 2-Finger-Gesten wählen nichts aus. | Ab M4 öffnet der Tap das Befehlsmenü (Ziehen/Angreifen). |
+| A19 | **Sichtbarkeit (Nebel)** | Besitzer sind immer sichtbar. Truppenzahlen sieht man nur auf eigenen und direkt angrenzenden Gebieten, sonst erscheint ein waberndes „?“ ohne Helm. Forts und ihre Schützen sind immer sichtbar, die Zahl darüber kann aber „?“ sein. Ruhende Truppen (Zzz) sieht man nur, wo man die Zahl sieht. | Sollen Forts im Nebel auch verborgen sein? |
+| A20 | **0 Truppen** | Ein sichtbares Gebiet mit 0 Truppen zeigt weder Helm noch Zahl, nur seine Besitzfarbe. | – |
+| A21 | **Ruhende Truppen bei Ausführung** | Werden mehr Truppen befohlen als bewegbar sind (z. B. weil Ankömmlinge ruhen), zieht nur der bewegbare Teil. Bei 0 verfällt der Befehl. | – |
+| A22 | **Wasser** | Nil, Euphrat und die Ägäis-Bucht sind nur Optik. Sie blockieren keine Züge. | Später echte Flüsse/Küsten mit Effekt? |
+| A23 | **Kartenform** | Feste Karte (gleicher `mapSeed`), spiegelsymmetrisch für Fairness. Größere Base-Gebiete in den Ecken, neutrale Mitte mit großem Zentrum („Rabenkamm“). | Soll es später mehrere Karten zur Auswahl geben? |
 
 ---
 
-## 9a. Darstellung auf dem Brett (seit Meilenstein 2)
+## 9a. Darstellung auf dem Brett (seit Meilenstein 2, überarbeitet in M3)
 
-- **Pro Feld:** schwebender 3D-Helm (Zivilisation des Besitzers, neutral = graue Spielfigur) auf einem farbigen Sockel, darüber ein Zahlen-Schild mit der Truppenanzahl.
+- **Karte:** Gebiete sind in Besitzfarbe eingefärbt und tragen entlang der Grenze ein kräftiges Farbband. Die Grenzlinien sind dunkel, neutrale Gebiete hell pergament-grau. Feine Papier-Körnung, Flüsse und Bucht.
+- **Pro Gebiet (am Anker):**
+  - Sichtbare Truppen > 0: schwebender 3D-Helm der Besitzer-Zivilisation (neutral = graue Spielfigur), darüber ein Zahlen-Schild. Die Zahl poppt bei jeder Änderung kurz auf.
+  - 0 Truppen: nichts.
+  - Im Nebel: waberndes „?“ in einer Nebelwolke, ohne Helm.
 - **Erkennungsfarben:** Rom Rot, Ägypten Gold, Griechenland Blau, Babylon Grün, neutral Grau.
 - **Helme:**
   - Rom: Bronzehelm mit rotem Querkamm.
@@ -178,8 +194,8 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
   - Griechenland: Akropolis-Tempel auf Terrassen.
   - Babylon: Hängende Gärten.
   - Jedes Monument trägt eine wehende Flagge in der Erkennungsfarbe.
-- **Fort:** runder Steinturm mit Zinnen in der Feldmitte; der Helm schwebt darüber.
-- **Feldmitte bleibt frei** von Deko, damit Fort und Helm immer gut sichtbar sind.
+- **Fort:** Bastion mit Zinnenmauer und Mittelturm. Oben steht ein **Schütze** mit Bogen in Besitzfarbe, darüber die Zahl (oder „?“). Auf einem Fort gibt es **keinen Helm**.
+- **Um den Anker bleibt Platz frei** von Deko, damit Fort, Helm und Monument immer gut sichtbar sind.
 
 ---
 
@@ -217,8 +233,8 @@ KIs nutzen dieselbe `Orders`-Schnittstelle und denselben seedbaren Zufall wie de
 | # | Inhalt | Status |
 |---|---|---|
 | M1 | Fundament, Doku & schwebendes 3D-Diorama-Brett mit Touch-Kamera | ✅ fertig |
-| M2 | 7×7-Karte, Monumente der 4 Zivilisationen, 3D-Helme & Schlafsymbol | ✅ fertig |
-| M3 | Reine Spiellogik + Browser-Testseite `tests.html` | offen |
+| M2 | Karte, Monumente der 4 Zivilisationen, 3D-Helme & Schlafsymbol | ✅ fertig |
+| M3 | Organische Gebietskarte, Besitzfarben, Nebel, Forts mit Schützen, reine Spiellogik + `tests.html` | ✅ fertig |
 | M4 | Spielbare Partie gegen 3 KIs (Planung, Haken-Bestätigung, Kampf-Animation) | offen |
 | M5 | Zufallsereignisse | offen |
 | M6 | Startmenü, Einstellungen, Speichern/Laden & optionale CC0-Sounds | offen |

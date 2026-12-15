@@ -8,7 +8,7 @@
  * Dadurch bleiben Verschieben (1 Finger ziehen) und Zoomen (2 Finger) ungestört.
  */
 import * as THREE from 'three';
-import { cellAt } from '../render/layout3d.js';
+import { localToUv } from '../render/layout3d.js';
 
 const TAP_MOVE_PX = 12;
 const TAP_MAX_MS = 450;
@@ -17,10 +17,10 @@ const TAP_MAX_MS = 450;
  * @param {HTMLCanvasElement} canvas
  * @param {() => THREE.Camera} getCamera
  * @param {THREE.Object3D} boardGroup Gruppe des Bretts (alles darin ist antippbar)
- * @param {number} gridSize
- * @param {(tileId: number|null) => void} onTap null = daneben getippt
+ * @param {(u:number, v:number) => number|null} idAt Gebiet an einer Kartenstelle
+ * @param {(territoryId: number|null) => void} onTap null = daneben getippt
  */
-export function createTapPicker(canvas, getCamera, boardGroup, gridSize, onTap) {
+export function createTapPicker(canvas, getCamera, boardGroup, idAt, onTap) {
   const active = new Map(); // pointerId → Startpunkt
   let gesture = null;       // {x, y, time, moved, multi}
 
@@ -66,8 +66,9 @@ export function createTapPicker(canvas, getCamera, boardGroup, gridSize, onTap) 
       local.copy(hit.point);
       boardGroup.worldToLocal(local);
       if (local.y < -0.05) continue;          // Seitenwand des Sockels → ignorieren
-      const cell = cellAt(local.x, local.z, gridSize);
-      if (cell) return cell.y * gridSize + cell.x;
+      const { u, v } = localToUv(local.x, local.z);
+      const id = idAt(u, v);
+      if (id !== null) return id;
     }
     return null;
   }

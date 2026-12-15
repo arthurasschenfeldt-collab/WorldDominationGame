@@ -1,0 +1,160 @@
+/*
+ * Rundenauflösung (Ausführ-/Abklingphase).
+ *
+ * resolveRound(state, orders, seed, config) → { state, events }
+ *   1. Befehle werden nach orderSeq (Zeitpunkt des Setzens) nacheinander ausgeführt.
+ *      Gegenseitige Angriffe: Wer zuerst bestätigt hat, kämpft zuerst bis zum Ende,
+ *      danach greift die Gegenseite mit dem an, was ihr noch geblieben ist.
+ *      Zwei Angriffe auf dasselbe neutrale 0-Feld: der Schnellere besetzt es,
+ *      der Zweite muss es dann erobern.
+ *   2. Fällt eine Hauptstadt, scheidet ihr Besitzer sofort aus (Gebietsübergabe).
+ *   3. Am Rundenende: Produktion, Ruhe-Zustand zurücksetzen, nächste Runde.
+ *
+ * events (für die Animation ab M4), z. B.:
+ *   { type: 'move', orderSeq, playerId, from, to, troops }
+ *   { type: 'battle', orderSeq, playerId, defender, from, to, sent, ...fight-Ergebnis }
+ *   { type: 'conquer', orderSeq, playerId, from, to, troops, previousOwner }
+ *   { type: 'void', orderSeq, playerId, reason }
+ *   { type: 'eliminated', player, by }   { type: 'victory', winner }
+ *   { type: 'production', amounts: { playerId: n } }
+ */
+import { cloneState, getPlayer } from './state.js';
+import { sequenceOrders } from './orders.js';
+import { fight } from './combat.js';
+import { mulberry32 } from './rng.js';
+
+/** Spieler `loser` scheidet aus, `winner` hat seine Hauptstadt erobert. */
+function eliminate(state, loser, winner, events) {
+  const player = getPlayer(state, loser);
+  if (!player || !player.alive) return;
+  player.alive = false;
+  state.eliminated.push({ player: loser, by: winner, round: state.round });
+
+  // Gebiete an Hauptstadt und Forts (und die Fort-Gebiete selbst) → Eroberer
+  const capital = state.map.territories.find((t) => t.capitalOf === loser);
+  const toWinner = new Set();
+  const cores = [capital.id, ...state.territories.filter((t) => t.owner === loser && t.fort).map((t) => t.id)];
+  for (const core of cores) {
+    if (state.territories[core].owner === loser) toWinner.add(core);
+    for (const n of state.map.territories[core].neighbors) {
+      if (state.territories[n].owner === loser) toWinner.add(n);
+    }
+  }
+  const transferred = [];
+  const neutralized = [];
+  for (const t of state.territories) {
+    if (t.owner !== loser) continue;
+    if (toWinner.has(t.id)) { t.owner = winner; transferred.push(t.id); }
+    else { t.owner = null; neutralized.push(t.id); } // Truppen bleiben stehen
+  }
+  events.push({ type: 'eliminated', player: loser, by: winner, transferred, neutralized });
+}
+
+function checkVictory(state, events, config) {
+  const alive = state.players.filter((p) => p.alive);
+  if (alive.length === 1) {
+    state.winner = alive[0].id;
+    state.phase = 'over';
+    events.push({ type: 'victory', winner: state.winner, reason: 'lastStanding' });
+    return;
+  }
+  if (state.round >= config.maxRounds) {
+    // Sicherheitsgrenze: meiste Gebiete gewinnt
+    const count = (pid) => state.territories.filter((t) => t.owner === pid).length;
+    const best = alive.sort((a, b) => count(b.id) - count(a.id))[0];
+    state.winner = best.id;
+    state.phase = 'over';
+    events.push({ type: 'victory', winner: state.winner, reason: 'maxRounds' });
+  }
+}
+
+/** Einen Befehl ausführen (verändert den übergebenen Arbeits-Zustand). */
+function executeOrder(state, order, rng, config, events) {
+  const { orderSeq, playerId, from, to } = order;
+  const player = getPlayer(state, playerId);
+  const src = state.territories[from];
+  const dst = state.territories[to];
+  const voidOrder = (reason) => events.push({ type: 'void', orderSeq, playerId, from, to, reason });
+
+  if (!player || !player.alive) return voidOrder('Spieler ist ausgeschieden.');
+  if (src.owner !== playerId) return voidOrder('Startgebiet gehört nicht mehr dem Spieler.');
+  if (src.fort) return voidOrder('Truppen im Fort sind statisch.');
+  // Ruhende Truppen (in dieser Runde angekommen) dürfen nicht weiterziehen
+  const movable = Math.max(0, src.troops - src.resting);
+  const sent = Math.min(order.troops, movable);
+  if (sent < 1) return voidOrder('Keine bewegbaren Truppen mehr vorhanden.');
+
+  src.troops -= sent;
+
+  if (dst.owner === playerId) {
+    dst.troops += sent;
+    dst.resting += sent;
+    events.push({ type: 'move', orderSeq, playerId, from, to, troops: sent });
+    return;
+  }
+
+  const previousOwner = dst.owner;
+  const isCapital = state.map.territories[to].capitalOf !== null && state.map.territories[to].capitalOf === previousOwner;
+  const walls = isCapital ? config.capitalDefenseBonus : 0;
+
+  if (dst.troops === 0 && walls === 0) {
+    // Leeres Gebiet: Einnahme ohne Kampf
+    dst.owner = playerId;
+    dst.troops = sent;
+    dst.resting = sent;
+    events.push({ type: 'conquer', orderSeq, playerId, from, to, troops: sent, previousOwner, fought: false });
+  } else {
+    const result = fight(sent, dst.troops, walls, config.combatExponent, rng);
+    events.push({ type: 'battle', orderSeq, playerId, defender: previousOwner, from, to, sent, walls, ...result });
+    if (result.attackerWon) {
+      dst.owner = playerId;
+      dst.troops = result.attackersLeft;
+      dst.resting = result.attackersLeft;
+      events.push({ type: 'conquer', orderSeq, playerId, from, to, troops: result.attackersLeft, previousOwner, fought: true });
+    } else {
+      dst.troops = result.defendersLeft;
+      dst.resting = Math.min(dst.resting, dst.troops);
+    }
+  }
+
+  // Hauptstadt gefallen → Besitzer scheidet sofort aus
+  if (dst.owner === playerId && isCapital && previousOwner) {
+    eliminate(state, previousOwner, playerId, events);
+    checkVictory(state, events, config);
+  }
+}
+
+/**
+ * Löst eine Runde auf.
+ * @param {object} state  Zustand in phase 'planning'
+ * @param {Array} orders  Befehle aller Spieler (werden nach Zeitpunkt sortiert)
+ * @param {number} seed   Zufalls-Seed dieser Runde (gleich → gleiches Ergebnis)
+ */
+export function resolveRound(state, orders, seed, config) {
+  if (state.phase !== 'planning') throw new Error('resolveRound: falsche Phase ' + state.phase);
+  const next = cloneState(state);
+  const events = [];
+  const rng = mulberry32(seed);
+
+  for (const order of sequenceOrders(orders)) {
+    if (next.phase === 'over') break;
+    executeOrder(next, order, rng, config, events);
+  }
+
+  if (next.phase !== 'over') {
+    // Produktion je Gebiet (neutrale Gebiete produzieren nicht)
+    const amounts = {};
+    for (const t of next.territories) {
+      if (!t.owner) continue;
+      const add = next.map.territories[t.id].production;
+      t.troops += add;
+      amounts[t.owner] = (amounts[t.owner] || 0) + add;
+    }
+    events.push({ type: 'production', amounts });
+  }
+
+  for (const t of next.territories) t.resting = 0;
+  next.round += 1;
+  if (next.phase !== 'over') checkVictory(next, events, config);
+  return { state: next, events };
+}

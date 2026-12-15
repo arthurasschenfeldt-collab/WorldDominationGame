@@ -1,30 +1,30 @@
 /*
- * Zeigt den Spielzustand auf dem Brett an:
- *   - 3D-Helm je Feld (Zivilisation des Besitzers bzw. neutraler Marker)
- *   - Zahlen-Schild mit der Truppenanzahl
- *   - Schlafsymbol "Zzz" über ruhenden Truppen (Ruhe-Regel)
- *   - Forts
+ * Zeigt den Spielzustand auf der Karte an (je Gebiet am „Anker“):
  *
- * Wird nur über sync(state) gefüttert – kennt keine Spielregeln.
- * Zahlen-Schilder und Zzz sind Sprites auf Ebene 1, damit sie beim
- * Antippen (Raycast auf Ebene 0) nicht stören.
+ *   Normales Gebiet, Truppen sichtbar, > 0  → 3D-Helm + Zahlen-Schild
+ *   Normales Gebiet, Truppen sichtbar, = 0  → nichts (nur Besitzfarbe der Karte)
+ *   Truppen NICHT sichtbar (Nebel)          → waberndes „?“ in Besitzfarbe, kein Helm
+ *   Fort                                    → Bastion + Schütze oben, darüber Zahl bzw. „?“
+ *   Ruhende Truppen (sichtbar)              → „Zzz“ über Helm/Schütze, Helm kippt schläfrig
+ *
+ * Zahlen poppen bei jeder Änderung kurz auf. Wird nur über sync() gefüttert.
+ * Sprites liegen auf Ebene 1 (beim Antippen ignoriert).
  */
 import * as THREE from 'three';
 import { vertexColorMaterial } from './geometryUtils.js';
-import { HELMET_BUILDERS, HELMET_HEIGHT } from './helmets.js';
-import { PROP_BUILDERS, FORT_HEIGHT } from './props.js';
+import { HELMET_BUILDERS, HELMET_HEIGHT, archerTunic, archerDetails } from './helmets.js';
+import { PROP_BUILDERS, FORT_TOP } from './props.js';
 import { CIV_COLORS } from './palette.js';
-import { TILE_TOP, tileCenter } from './layout3d.js';
+import { TILE_TOP, uvToLocal } from './layout3d.js';
 
 const HELMET_SCALE = 0.34;
-const HOVER = 0.32;           // Schwebehöhe des Helms über normalen Feldern
+const ARCHER_SCALE = 0.3;
+const HOVER = 0.3;            // Schwebehöhe des Helms über der Karte
+const POP_TIME = 0.55;        // Dauer der Aufpopp-Animation (s)
 export const SPRITE_LAYER = 1;
 
-// ---- Canvas-Texturen -------------------------------------------------------
-
-function hexToCss(hex) {
-  return '#' + hex.toString(16).padStart(6, '0');
-}
+const FONT = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+const hexToCss = (hex) => '#' + hex.toString(16).padStart(6, '0');
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -36,27 +36,59 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-/** Zahlen-Schild (Truppen) in der Farbe des Besitzers. */
-function drawLabel(canvas, troops, colorHex) {
+/** Zahlen-Schild mit Farbverlauf in Besitzfarbe (oder Nebel-„?“). */
+function drawLabel(canvas, text, colorHex, fog) {
   const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  roundRect(ctx, 6, 6, canvas.width - 12, canvas.height - 12, 26);
-  ctx.fillStyle = hexToCss(colorHex);
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  const base = new THREE.Color(colorHex);
+  const light = base.clone().offsetHSL(0, 0, 0.12).getHexString();
+  const dark = base.clone().offsetHSL(0, 0, -0.12).getHexString();
+
+  roundRect(ctx, 6, 8, w - 12, h - 16, 26);
+  if (fog) {
+    ctx.fillStyle = 'rgba(70, 76, 96, 0.82)';
+  } else {
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#' + light);
+    grad.addColorStop(1, '#' + dark);
+    ctx.fillStyle = grad;
+  }
   ctx.fill();
   ctx.lineWidth = 6;
-  ctx.strokeStyle = 'rgba(255, 248, 230, 0.95)';
+  ctx.strokeStyle = fog ? hexToCss(colorHex) : 'rgba(255, 248, 230, 0.95)';
   ctx.stroke();
-  ctx.font = 'bold 50px -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+
+  ctx.font = `bold 50px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 7;
   ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
-  ctx.strokeText(String(troops), canvas.width / 2, canvas.height / 2 + 3);
-  ctx.fillStyle = '#fff';
-  ctx.fillText(String(troops), canvas.width / 2, canvas.height / 2 + 3);
+  ctx.strokeText(text, w / 2, h / 2 + 3);
+  ctx.fillStyle = fog ? '#e6ebff' : '#fff';
+  ctx.fillText(text, w / 2, h / 2 + 3);
 }
 
-/** Schlafsymbol: drei Z in einer Blase (einmal erzeugt, von allen geteilt). */
+/** Weiche Nebelwolke (geteilt von allen „?“). */
+function createMistTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const blobs = [[64, 64, 52], [40, 58, 30], [88, 56, 32], [60, 84, 30], [74, 40, 26]];
+  for (const [x, y, r] of blobs) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(225, 230, 245, 0.55)');
+    g.addColorStop(1, 'rgba(225, 230, 245, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** Schlafsymbol: drei Z in einer Blase. */
 function createSleepTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
@@ -71,9 +103,8 @@ function createSleepTexture() {
   ctx.fillStyle = '#e8f0ff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const zs = [[44, 82, 46], [70, 58, 34], [90, 38, 24]];
-  for (const [x, y, size] of zs) {
-    ctx.font = `bold ${size}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
+  for (const [x, y, size] of [[44, 82, 46], [70, 58, 34], [90, 38, 24]]) {
+    ctx.font = `bold ${size}px ${FONT}`;
     ctx.fillText('Z', x, y);
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -81,121 +112,153 @@ function createSleepTexture() {
   return tex;
 }
 
-// ---- Marker-Ebene --------------------------------------------------------
+function sprite(map, layerOrder) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, transparent: true }));
+  s.renderOrder = layerOrder;
+  s.layers.set(SPRITE_LAYER);
+  s.visible = false;
+  return s;
+}
+
+function instanced(geometry, count, name) {
+  const mesh = new THREE.InstancedMesh(geometry, vertexColorMaterial, count);
+  mesh.name = name;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.count = 0;
+  mesh.frustumCulled = false; // Instanzen sind über das ganze Brett verteilt
+  return mesh;
+}
+
+// Ease-out mit leichtem Überschwingen (für das Aufpoppen)
+const easeOutBack = (x) => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2;
 
 /**
- * @param {number} gridSize
- * @param {Map<number, number>} capitalTop Feld-id → Höhe der Monument-Spitze
+ * @param {{territories:Array}} mapData  state.map (Anker je Gebiet)
+ * @param {Map<number, number>} capitalTop Gebiets-id → Höhe der Monument-Spitze
  */
-export function createMarkers(gridSize, capitalTop) {
-  const count = gridSize * gridSize;
+export function createMarkers(mapData, capitalTop) {
+  const count = mapData.territories.length;
   const group = new THREE.Group();
   group.name = 'markers';
 
-  // Ein InstancedMesh je Helm-Typ (Platz für alle Felder)
   const helmetMeshes = {};
   for (const [type, build] of Object.entries(HELMET_BUILDERS)) {
-    const mesh = new THREE.InstancedMesh(build(), vertexColorMaterial, count);
-    mesh.name = 'helmets:' + type;
-    mesh.castShadow = true;
-    mesh.count = 0;
-    mesh.frustumCulled = false; // Instanzen sind über das Brett verteilt
-    helmetMeshes[type] = mesh;
-    group.add(mesh);
+    helmetMeshes[type] = instanced(build(), count, 'helmets:' + type);
+    group.add(helmetMeshes[type]);
   }
-
-  const fortMesh = new THREE.InstancedMesh(PROP_BUILDERS.fort(), vertexColorMaterial, count);
-  fortMesh.name = 'forts';
-  fortMesh.castShadow = true;
-  fortMesh.receiveShadow = true;
-  fortMesh.count = 0;
-  fortMesh.frustumCulled = false;
-  group.add(fortMesh);
+  const fortMesh = instanced(PROP_BUILDERS.fort(), count, 'forts');
+  const tunicMesh = instanced(archerTunic(), count, 'archer-tunic');
+  const archerMesh = instanced(archerDetails(), count, 'archer-details');
+  group.add(fortMesh, tunicMesh, archerMesh);
 
   const sleepTexture = createSleepTexture();
-  const tiles = []; // pro Feld: Sprites + zuletzt gezeichneter Inhalt
+  const mistTexture = createMistTexture();
 
-  for (let id = 0; id < count; id++) {
-    const x = id % gridSize;
-    const y = Math.floor(id / gridSize);
-    const c = tileCenter(x, y, gridSize);
-
+  const slots = mapData.territories.map((t) => {
+    const p = uvToLocal(t.anchor.u, t.anchor.v);
     const canvas = document.createElement('canvas');
     canvas.width = 128;
     canvas.height = 80;
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-    label.scale.set(0.42, 0.26, 1);
-    label.renderOrder = 10;
-    label.layers.set(SPRITE_LAYER);
-    group.add(label);
-
-    const sleep = new THREE.Sprite(new THREE.SpriteMaterial({ map: sleepTexture, depthTest: false, transparent: true }));
-    sleep.scale.set(0.38, 0.38, 1);
-    sleep.renderOrder = 11;
-    sleep.layers.set(SPRITE_LAYER);
-    sleep.visible = false;
-    group.add(sleep);
-
-    tiles.push({ id, c, label, canvas, tex, sleep, drawn: '', type: 'neutral', resting: false, hover: HOVER, phase: id * 0.7 });
-  }
+    const label = sprite(tex, 10);
+    const sleep = sprite(sleepTexture, 11);
+    const mist = sprite(mistTexture, 9);
+    group.add(mist, label, sleep);
+    return {
+      id: t.id, x: p.x, z: p.z, label, canvas, tex, sleep, mist,
+      drawn: '', popAt: -10, phase: t.id * 0.77,
+      mode: 'none', type: 'neutral', resting: false, base: TILE_TOP,
+    };
+  });
 
   const _m = new THREE.Matrix4();
   const _q = new THREE.Quaternion();
   const _e = new THREE.Euler();
   const _p = new THREE.Vector3();
-  const _s = new THREE.Vector3(HELMET_SCALE, HELMET_SCALE, HELMET_SCALE);
-  const order = {}; // typ → Liste der Felder in Instanz-Reihenfolge
+  const _s = new THREE.Vector3();
+  const _c = new THREE.Color();
+  const helmetOrder = {};
+  let fortSlots = [];
+  let lastTime = 0;
 
-  /** Zustand übernehmen (nach jeder Änderung aufrufen). */
-  function sync(state) {
-    for (const type of Object.keys(helmetMeshes)) order[type] = [];
-    let forts = 0;
+  /**
+   * Zustand übernehmen.
+   * @param {object} state  Spielzustand
+   * @param {Set<number>} visible Gebiete, deren Truppenzahl der Betrachter sieht
+   */
+  function sync(state, visible) {
+    for (const type of Object.keys(helmetMeshes)) helmetOrder[type] = [];
+    fortSlots = [];
 
-    for (const t of state.tiles) {
-      const m = tiles[t.id];
-      const type = t.owner || 'neutral';
-      m.type = type;
-      m.resting = t.resting > 0;
-      order[type].push(m);
-
-      // Schwebehöhe: über Monument bzw. Fort
-      let base = TILE_TOP;
-      if (capitalTop.has(t.id)) base = capitalTop.get(t.id) - 0.12;
-      else if (t.fort) base = TILE_TOP + FORT_HEIGHT - 0.1;
-      m.hover = base + HOVER;
+    for (const t of state.territories) {
+      const m = slots[t.id];
+      const seen = visible.has(t.id);
+      m.type = t.owner || 'neutral';
+      m.resting = seen && t.resting > 0;
+      m.base = capitalTop.has(t.id) ? capitalTop.get(t.id) - 0.1 : TILE_TOP;
 
       if (t.fort) {
-        _m.makeTranslation(m.c.x, TILE_TOP, m.c.z);
-        fortMesh.setMatrixAt(forts++, _m);
+        m.mode = 'fort';
+        m.base = TILE_TOP + FORT_TOP; // Schütze steht auf dem Turm
+        fortSlots.push(m);
+      } else if (!seen) {
+        m.mode = 'fog';
+      } else if (t.troops > 0) {
+        m.mode = 'helmet';
+        helmetOrder[m.type].push(m);
+      } else {
+        m.mode = 'none';
       }
 
-      // Zahlen-Schild nur neu zeichnen, wenn sich etwas geändert hat
-      const key = type + ':' + t.troops;
-      if (m.drawn !== key) {
-        drawLabel(m.canvas, t.troops, CIV_COLORS[type]);
+      // Schild: Zahl, „?“ oder nichts
+      const showLabel = m.mode === 'helmet' || m.mode === 'fog' || m.mode === 'fort';
+      const text = seen ? String(t.troops) : '?';
+      const key = `${m.type}:${text}:${seen}`;
+      if (showLabel && m.drawn !== key) {
+        drawLabel(m.canvas, text, CIV_COLORS[m.type], !seen);
         m.tex.needsUpdate = true;
+        if (m.drawn !== '') m.popAt = lastTime; // Änderung → aufpoppen
         m.drawn = key;
       }
-      m.sleep.visible = m.resting;
+      if (!showLabel) m.drawn = '';
+      m.label.visible = showLabel;
+      m.mist.visible = m.mode === 'fog' || (m.mode === 'fort' && !seen);
+      m.sleep.visible = m.resting && m.mode !== 'none';
     }
 
     for (const [type, mesh] of Object.entries(helmetMeshes)) {
-      mesh.count = order[type].length;
-      mesh.boundingSphere = null; // für das Antippen neu berechnen lassen
+      mesh.count = helmetOrder[type].length;
+      mesh.boundingSphere = null; // für das Antippen neu berechnen
     }
-    fortMesh.count = forts;
-    fortMesh.instanceMatrix.needsUpdate = true;
-    fortMesh.boundingSphere = null;
-    update(lastTime); // Helme sofort an die richtige Stelle setzen
+
+    // Forts + Schützen (statisch)
+    fortSlots.forEach((m, i) => {
+      _m.makeTranslation(m.x, TILE_TOP, m.z);
+      fortMesh.setMatrixAt(i, _m);
+      _q.setFromEuler(_e.set(0, 0.5, 0));
+      _p.set(m.x, TILE_TOP + FORT_TOP, m.z);
+      _s.setScalar(ARCHER_SCALE);
+      _m.compose(_p, _q, _s);
+      tunicMesh.setMatrixAt(i, _m);
+      archerMesh.setMatrixAt(i, _m);
+      tunicMesh.setColorAt(i, _c.setHex(CIV_COLORS[m.type]));
+    });
+    for (const mesh of [fortMesh, tunicMesh, archerMesh]) {
+      mesh.count = fortSlots.length;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.boundingSphere = null;
+    }
+    update(lastTime);
   }
 
-  /** Animation pro Frame: Helme wippen, ruhende Helme kippen schläfrig zur Seite. */
-  let lastTime = 0;
+  /** Animation pro Frame. */
   function update(t) {
     lastTime = t;
-    for (const [type, list] of Object.entries(order)) {
+    // Helme: wippen bzw. schläfrig kippen
+    for (const [type, list] of Object.entries(helmetOrder)) {
       const mesh = helmetMeshes[type];
       list.forEach((m, i) => {
         let yOff;
@@ -207,21 +270,57 @@ export function createMarkers(gridSize, capitalTop) {
           _e.set(0, 0.35 + Math.sin(t * 0.6 + m.phase) * 0.15, 0);
         }
         _q.setFromEuler(_e);
-        _p.set(m.c.x, m.hover + yOff, m.c.z);
+        _p.set(m.x, m.base + HOVER + yOff, m.z);
+        _s.setScalar(HELMET_SCALE);
         _m.compose(_p, _q, _s);
         mesh.setMatrixAt(i, _m);
-
-        const top = m.hover + HELMET_HEIGHT * HELMET_SCALE;
-        m.label.position.set(m.c.x, top + 0.14, m.c.z);
-        if (m.resting) {
-          const bob = Math.sin(t * 2.2 + m.phase) * 0.03;
-          m.sleep.position.set(m.c.x + 0.26, top + 0.4 + bob, m.c.z);
-          m.sleep.material.opacity = 0.75 + Math.sin(t * 2.2 + m.phase) * 0.25;
-        }
       });
       mesh.instanceMatrix.needsUpdate = true;
     }
+
+    // Schilder, Nebel, Zzz
+    for (const m of slots) {
+      if (!m.label.visible) continue;
+      let top;
+      if (m.mode === 'fort') top = m.base + 0.33;
+      else if (m.mode === 'helmet') top = m.base + HOVER + HELMET_HEIGHT * HELMET_SCALE;
+      else top = m.base + 0.2; // Nebel: schwebt tiefer, ohne Helm
+
+      // Aufpoppen bei Änderung
+      const k = (t - m.popAt) / POP_TIME;
+      // klein → kurz größer als normal → normal
+      const pop = k >= 0 && k < 1 ? 0.5 + 0.5 * easeOutBack(k) + 0.3 * Math.sin(k * Math.PI) * (1 - k) : 1;
+      const lift = k >= 0 && k < 1 ? Math.sin(k * Math.PI) * 0.1 : 0;
+      const breathe = 1 + Math.sin(t * 1.6 + m.phase) * 0.025;
+      const s = pop * breathe;
+      m.label.scale.set(0.42 * s, 0.26 * s, 1);
+
+      if (m.mist.visible) {
+        // Wabernder Nebel um das „?“
+        const drift = Math.sin(t * 0.9 + m.phase);
+        m.mist.position.set(m.x + drift * 0.03, top + 0.02, m.z);
+        m.mist.material.rotation = t * 0.25 + m.phase;
+        const ms = 0.62 + Math.sin(t * 1.3 + m.phase) * 0.06;
+        m.mist.scale.set(ms, ms, 1);
+        m.mist.material.opacity = 0.75 + Math.sin(t * 2.1 + m.phase) * 0.2;
+        m.label.material.opacity = 0.78 + Math.sin(t * 2.6 + m.phase) * 0.18;
+        m.label.position.set(m.x, top + 0.04 + Math.sin(t * 1.7 + m.phase) * 0.025, m.z);
+      } else {
+        m.label.material.opacity = 1;
+        m.label.position.set(m.x, top + 0.14 + lift, m.z);
+      }
+
+      if (m.sleep.visible) {
+        const bob = Math.sin(t * 2.2 + m.phase) * 0.03;
+        m.sleep.position.set(m.x + 0.26, top + 0.42 + bob, m.z);
+        m.sleep.scale.set(0.38, 0.38, 1);
+        m.sleep.material.opacity = 0.75 + Math.sin(t * 2.2 + m.phase) * 0.25;
+      }
+    }
   }
 
-  return { group, sync, update, pickables: [...Object.values(helmetMeshes), fortMesh] };
+  return {
+    group, sync, update,
+    pickables: [...Object.values(helmetMeshes), fortMesh, tunicMesh, archerMesh],
+  };
 }

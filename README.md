@@ -7,17 +7,19 @@ schwebenden Diorama-Brett mit 7×7 Gebieten um die Hauptstädte der anderen.
 **Jetzt spielen:** https://arthurasschenfeldt-collab.github.io/WorldDominationGame/
 
 ## Stand
-Meilenstein 2 – Karte & Zivilisationen: 7×7-Karte mit den vier Zivilisationen in festen Ecken,
-Hauptstadt-Monumenten mit Flaggen, 3D-Helmen, Truppen-Schildern und Schlafsymbol.
-Felder lassen sich antippen. Über 🧪 oben rechts öffnet sich ein Vorschau-Panel zum Testen.
+Meilenstein 3: organische Gebietskarte (45 Gebiete) im Stil einer historischen Landkarte,
+vier Zivilisationen mit je 7 Start-Gebieten, Besitzfarben, Nebel („?“) für ferne Truppen,
+Forts mit Schützen und die komplette Spiellogik. Über 🧪 oben rechts lassen sich Testrunden ausführen.
+
+**Regel-Tests:** https://arthurasschenfeldt-collab.github.io/WorldDominationGame/tests.html
 Spielregeln und Roadmap: [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md).
 
 ## Bedienung
 - **1 Finger:** Brett verschieben
 - **2 Finger:** zoomen und (begrenzt) drehen
-- **Tippen:** Feld auswählen (Info-Karte unten links)
+- **Tippen:** Gebiet auswählen (Info-Karte unten links)
 - **⟲ unten rechts:** Ansicht zurücksetzen
-- **🧪 oben rechts:** Vorschau-Panel (Schlafsymbol, Truppen testen)
+- **🧪 oben rechts:** Vorschau-Panel (Ansicht wechseln, Testrunde, Schlafsymbol, Truppen)
 
 ## Technik
 Reines HTML, CSS und JavaScript ohne Build-Schritt. 3D mit [Three.js](https://threejs.org/)

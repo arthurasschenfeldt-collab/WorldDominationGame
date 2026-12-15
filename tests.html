@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2b3550">
+  <title>WorldDominationGame – Tests</title>
+  <style>
+    body {
+      margin: 0;
+      padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #1f2436;
+      color: #f4efe4;
+      -webkit-text-size-adjust: 100%;
+    }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    a { color: #9cc1ff; }
+    #summary {
+      margin: 12px 0 16px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      font-size: 18px;
+      font-weight: 700;
+      background: #444a5e;
+    }
+    #summary.ok { background: #1f7a45; }
+    #summary.fail { background: #a3302a; }
+    h2 { font-size: 15px; margin: 18px 0 6px; opacity: 0.85; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li {
+      padding: 9px 12px;
+      margin: 4px 0;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      font-size: 14px;
+      line-height: 1.35;
+    }
+    li.ok::before { content: '✅ '; }
+    li.fail { background: rgba(200, 50, 40, 0.35); }
+    li.fail::before { content: '❌ '; }
+    li.skip::before { content: '⏭️ '; }
+    .err { display: block; margin-top: 4px; font-size: 12px; opacity: 0.9; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <h1>🧪 Regel-Tests</h1>
+  <div><a href="./index.html">← zurück zum Spiel</a></div>
+  <div id="summary">Tests laufen …</div>
+  <div id="results"></div>
+
+  <script type="module">
+    import { runAll } from './tests/harness.js';
+
+    const summary = document.getElementById('summary');
+    // Lade-/Importfehler sichtbar machen (kein Konsolenzugriff auf dem iPad)
+    window.addEventListener('error', (e) => {
+      summary.className = 'fail';
+      summary.textContent = 'Fehler beim Laden: ' + (e.message || e.target?.src || 'unbekannt');
+    }, true);
+
+    try {
+      await import('./tests/map.test.js');
+      await import('./tests/rules.test.js');
+      await import('./tests/architecture.test.js');
+      const results = await runAll({ isBrowser: true });
+
+      const box = document.getElementById('results');
+      let currentGroup = null;
+      let list = null;
+      for (const r of results) {
+        if (r.group !== currentGroup) {
+          currentGroup = r.group;
+          const h = document.createElement('h2');
+          h.textContent = r.group;
+          list = document.createElement('ul');
+          box.append(h, list);
+        }
+        const li = document.createElement('li');
+        li.className = r.skipped ? 'skip' : r.ok ? 'ok' : 'fail';
+        li.textContent = r.name;
+        if (r.error) {
+          const err = document.createElement('span');
+          err.className = 'err';
+          err.textContent = r.error;
+          li.appendChild(err);
+        }
+        list.appendChild(li);
+      }
+
+      const failed = results.filter((r) => !r.ok).length;
+      const passed = results.filter((r) => r.ok && !r.skipped).length;
+      summary.className = failed ? 'fail' : 'ok';
+      summary.textContent = failed
+        ? `❌ ${failed} von ${results.length} Tests fehlgeschlagen`
+        : `✅ Alle ${passed} Tests bestanden`;
+      window.__testResults = { passed, failed, results };
+    } catch (err) {
+      summary.className = 'fail';
+      summary.textContent = 'Fehler: ' + err.message;
+      window.__testResults = { passed: 0, failed: 1, error: err.message };
+    }
+  </script>
+</body>
+</html>

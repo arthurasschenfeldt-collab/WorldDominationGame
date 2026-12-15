@@ -200,20 +200,42 @@ function reeds() {
   return mergeParts(parts);
 }
 
-// ---- Fort ----------------------------------------------------------------
+// ---- Fort (Bastion mit Turm) ----------------------------------------------
+
+/*
+ * Achteckige Bastion mit Zinnenkranz und hohem Mittelturm.
+ * Auf der Turmplattform (Höhe FORT_TOP) steht der Schütze (siehe helmets.js).
+ */
+export const FORT_TOP = 0.5;
 
 function fort() {
+  const stone = 0xb7ab97;
+  const stoneDark = 0x998d7b;
   const parts = [
-    part(cyl(0.17, 0.19, 0.06, 10), 0x9d9283, { y: 0.03 }),
-    part(cyl(0.11, 0.12, 0.26, 10), 0xb3a896, { y: 0.19 }),
-    part(cyl(0.125, 0.125, 0.03, 10), 0xa59a88, { y: 0.32 }),
-    part(box(0.04, 0.07, 0.006), MAT.dark, { y: 0.095, z: 0.118 }),
-    part(box(0.018, 0.03, 0.006), MAT.dark, { y: 0.22, z: 0.112 }),
+    // Sockel & Bastionsmauer (achteckig)
+    part(cyl(0.3, 0.33, 0.05, 8), stoneDark, { y: 0.025, ry: Math.PI / 8 }),
+    part(cyl(0.27, 0.29, 0.15, 8), stone, { y: 0.125, ry: Math.PI / 8 }),
+    part(cyl(0.285, 0.285, 0.025, 8), stoneDark, { y: 0.21, ry: Math.PI / 8 }),
+    // Tor
+    part(box(0.09, 0.1, 0.02), MAT.dark, { y: 0.1, z: 0.27 }),
+    part(cyl(0.045, 0.045, 0.02, 10, 1), MAT.dark, { y: 0.15, z: 0.27, rx: Math.PI / 2 }),
+    // Mittelturm
+    part(cyl(0.13, 0.15, 0.3, 12), 0xc2b6a2, { y: 0.35 }),
+    part(cyl(0.16, 0.16, 0.04, 12), stoneDark, { y: FORT_TOP - 0.02 }),
+    part(box(0.02, 0.05, 0.006), MAT.dark, { y: 0.38, z: 0.143 }),
   ];
+  // Zinnen auf der Bastionsmauer
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    parts.push(part(box(0.05, 0.05, 0.035), stone, {
+      x: Math.cos(a) * 0.265, y: 0.245, z: Math.sin(a) * 0.265, ry: -a,
+    }));
+  }
+  // Zinnen auf dem Turm
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
-    parts.push(part(box(0.04, 0.04, 0.03), 0xb3a896, {
-      x: Math.cos(a) * 0.11, y: 0.355, z: Math.sin(a) * 0.11, ry: -a,
+    parts.push(part(box(0.045, 0.045, 0.03), 0xc2b6a2, {
+      x: Math.cos(a) * 0.145, y: FORT_TOP + 0.02, z: Math.sin(a) * 0.145, ry: -a,
     }));
   }
   return mergeParts(parts);
@@ -226,7 +248,6 @@ export const PROP_BUILDERS = {
   domeTemple, columnRuin, obelisk, plaza, cropRow, boat, reeds, fort,
 };
 
-export const FORT_HEIGHT = 0.38;
 
 /**
  * Sammelt Platzierungen und baut daraus je Typ ein InstancedMesh.

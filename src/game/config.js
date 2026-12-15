@@ -10,21 +10,26 @@
 
 export const CONFIG = Object.freeze({
   // --- Karte -------------------------------------------------------------
-  gridSize: 7,               // 7×7 = 49 Gebiete
-  playerCount: 4,            // 4 Zivilisationen, je eine Ecke
-  startAreaSize: 2,          // Startgebiet 2×2 in jeder Ecke
+  mapSeed: 7,                // fester Startwert für die Gebietsformen (gleiche Karte bei jedem Spiel)
+  mapGridResolution: 128,    // Raster, auf dem Flächen/Nachbarn der Gebiete berechnet werden
+  playerCount: 4,            // 4 Zivilisationen, je eine feste Ecke
+  baseTerritories: 7,        // Start-Base je Spieler inkl. Hauptstadt (Info, ergibt sich aus der Karte)
 
   // --- Truppen -----------------------------------------------------------
-  startTroopsPerTile: 5,     // (Annahme) Truppen je eigenem Startfeld
-  neutralStartTroops: 3,     // (Annahme) Truppen je neutralem Feld
-  productionPerTile: 1,      // (Annahme) neue Truppen je eigenem Feld und Runde
+  startTroopsTotal: 30,      // (Annahme) Start-Truppen je Spieler, für alle gleich
+  capitalStartTroops: 8,     // (Annahme) davon in der Hauptstadt; Rest gleichmäßig auf die Base
+  neutralWeakChance: 0.3,    // (Annahme) Anteil neutraler Gebiete mit schwachen Truppen
+  neutralWeakMax: 2,         // (Annahme) max. Truppen auf solchen neutralen Gebieten
+  productionBase: 1,         // neue Truppen je Gebiet und Runde
+  productionLarge: 2,        // große Gebiete produzieren mehr
+  capitalProduction: 2,      // Hauptstadt-Produktion
+  largeAreaFactor: 1.2,      // „groß“ = Fläche ≥ Faktor × Median aller Gebiete
   minAttackTroops: 1,        // Angriff braucht mindestens 1 Truppe
-  moveRange: 1,              // Züge immer genau 1 Feld (horizontal/vertikal)
 
   // --- Befestigungen -----------------------------------------------------
   fortsPerPlayer: 2,         // jeder Spieler platziert 2 Forts
-  fortStrength: 15,          // Kampfstärke eines Forts = 15 Truppen
-  capitalDefenseBonus: 25,   // (Annahme) Hauptstadt = 25 zusätzliche Verteidiger
+  fortStrength: 15,          // Fort-Besatzung beim Bau (statisch, kann nicht ziehen)
+  capitalDefenseBonus: 25,   // (Annahme) Hauptstadt = 25 Mauer-Verteidiger je Kampf
 
   // --- Kampf -------------------------------------------------------------
   // Verteidiger verliert eine Truppe mit Chance A^k / (A^k + V^k)
@@ -36,5 +41,5 @@ export const CONFIG = Object.freeze({
 
   // --- Zufall ------------------------------------------------------------
   defaultSeed: 12345,        // Startwert für den seedbaren Zufall (mulberry32)
-  eventChancePerRound: 0.25, // (Annahme) Chance auf ein Zufallsereignis je Runde
+  eventChancePerRound: 0.25, // (Annahme) Chance auf ein Zufallsereignis je Runde (ab M5)
 });
