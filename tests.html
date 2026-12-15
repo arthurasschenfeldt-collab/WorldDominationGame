@@ -62,6 +62,7 @@
     try {
       await import('./tests/map.test.js');
       await import('./tests/rules.test.js');
+      await import('./tests/ai.test.js');
       await import('./tests/architecture.test.js');
       const results = await runAll({ isBrowser: true });
 

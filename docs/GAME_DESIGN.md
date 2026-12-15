@@ -195,6 +195,11 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 | A42 | **Begrenzte Odds** | Die Verlustchance je Mini-Runde liegt immer zwischen 5 % und 95 % (`combatChanceMin/Max`). Die Formel `A^k/(A^k+V^k)` bleibt, nur die Extreme werden gekappt. | – |
 | A43 | **Übermacht-Rückzug** | „Übermacht“ = gesendete Truppen > Verteidigungsstärke (Mauer + effektive Truppen). Der Verlust ist auf 2 × diese Stärke gedeckelt, nicht nur auf 2 × die Truppen, damit ein Angriff auf eine leere Hauptstadt (nur Mauer) nicht verlustfrei wird. Rückkehrer ruhen. Ereignis `retreat`. | – |
 | A44 | **Durchbrochene Hauptstadtmauer** | Kein eigenes Feld `wallBreached` nötig: Eine eroberte Hauptstadt hat automatisch keine Mauer mehr, weil ihr Gründer sofort ausscheidet und die Mauer nur dem Gründer gilt (`defenseOf`). | – |
+| A45 | **Mensch spielt Rom** | Bis zum Startmenü (M6) spielt der Mensch immer Rom (`humanPlayer`). Die KIs setzen ihre Forts sofort, der Mensch tippt seine 2 Forts. | – |
+| A46 | **KI-Befehle sofort** | Die KIs planen zu Rundenbeginn auf einmal und gelten als „fertig“. Ihre Klickzeiten sind simuliert, die Reihenfolge entscheidet allein `orderSeq` nach Zeitpunkt. Sobald der Mensch „Fertig“ drückt (oder 30 s ablaufen), beginnt die Ausführung. | – |
+| A47 | **Ausführung im Nebel** | Animiert werden nur Ereignisse, deren Start oder Ziel der Spieler sehen darf. Alles andere wird sofort angewendet, ohne etwas zu verraten. Zeitraffer-Knopf: alle Animationen × 0,3. | – |
+| A48 | **Niederlage & Zuschauen** | Fällt die eigene Hauptstadt, erscheint „Niederlage“ mit „Weiter zuschauen“ (alle Truppen sichtbar, Runden laufen mit kurzer Pause automatisch) und „Neues Spiel“. Gewinnt eine Zivilisation, erscheint „Sieg!“ bzw. „Niederlage“ mit „Neues Spiel“. | – |
+| A49 | **Befehlskarte** | Tippe eigenes Gebiet (Start) und dann ein Nachbargebiet (Ziel). Die Karte zeigt die verfügbaren Truppen, bei einem Angriff die Verteidigung (Mauer/Fort + Truppen, ruhende mit Malus) und startet mit „Stärke + 1“ (Angriff) bzw. allen Truppen (Verschieben). Bestätigte Befehle erscheinen als Pfeil mit Zahl. | – |
 | A23 | **Kartenform** | Feste Karte (gleicher `mapSeed`), spiegelsymmetrisch für Fairness. Größere Base-Gebiete in den Ecken, neutrale Mitte mit großem Zentrum („Rabenkamm“). | Soll es später mehrere Karten zur Auswahl geben? |
 
 ---
@@ -220,6 +225,13 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
   - Jedes Monument trägt eine wehende Flagge in der Erkennungsfarbe.
 - **Fort:** grauer, fein gemauerter Wehrturm auf einer achteckigen Bastion mit Zinnen, Gesimsbändern und Schießscharten. Oben steht ein **Schütze** in Besitzfarbe, darüber `15` oder `15+X` (im Nebel „?“). Auf einem Fort gibt es **keinen Helm**.
 - **Um den Anker bleibt Platz frei** von Deko, damit Fort, Helm und Monument immer gut sichtbar sind.
+
+### Spielbare Partie (Meilenstein 4)
+
+- **Start:** KIs setzen ihre Forts, du tippst 2 eigene Gebiete (nicht die Hauptstadt).
+- **Planung (30 s):** Rundenleiste oben mit Countdown, „Fertig“ und „Zurücksetzen“. Tippe Start, dann Ziel → Befehlskarte (− / + / Alle, ✓). Geplante Befehle als Pfeile mit Zahl in deiner Farbe.
+- **Ausführung:** Ereignisse nacheinander: Helm marschiert, zwei Helme hauen sich auf den Kopf, Ergebnis „−4 / −2“ steigt auf, Eroberung mit Farbring und Umfärben der Karte, Rückzug, „… fällt!“. Zeitraffer-Knopf.
+- **Ende:** „Sieg!“ / „Niederlage“ mit „Weiter zuschauen“ und „Neues Spiel“.
 
 ### Feste Perspektive & Hauptstadt-Mauer (7. Upgrade nach M3)
 
@@ -336,7 +348,13 @@ Ideen für ca. 10 witzige Ereignisse (alle über den seedbaren PRNG):
 | **Vorsichtig** | verstärkt Grenzen, Hauptstadt und Forts, greift nur bei klarer Überzahl an (≥ 2:1), klickt spät |
 | **Opportunist** | sucht schwach besetzte Felder (0–2 Truppen) und geschwächte Gegner, schnappt neutrale Felder |
 
-KIs nutzen dieselbe `Orders`-Schnittstelle und denselben seedbaren Zufall wie der Mensch.
+KIs nutzen dieselbe `Orders`-Schnittstelle (`addOrder`) und denselben seedbaren Zufall wie der Mensch.
+
+**Umsetzung (M4, `src/game/ai.js`, Grundlage DeepSeek-Entwurf, geprüft):**
+- Zuordnung: Die drei übrigen Zivilisationen bekommen der Reihe nach Aggressiv, Vorsichtig, Opportunist (Mensch = Rom → Ägypten aggressiv, Griechenland vorsichtig, Babylon Opportunist).
+- Schwierigkeit `ai.difficulty` (leicht / normal / schwer) bestimmt Angriffsschwelle je Persönlichkeit, Überschuss, Reserve, Befehle je Runde und Streuung (`config.ai.levels`).
+- Ablauf je KI: 1) Ziele an der Grenze bewerten (leer, schwach, ruhend, Produktion, Gegner, Hauptstadt) und angreifen, wenn die Schwelle erreicht ist. 2) Gebündelter Angriff mehrerer Nachbarn auf ein starkes Ziel (nicht bei „vorsichtig“). 3) Hinterland-Truppen ziehen schrittweise zur Front; Vorsichtige stärken bedrohte Grenzen und halten Reserven auf Hauptstadt und Forts.
+- Die KI bewertet nur Nachbarn eigener Gebiete, deren Truppen laut Nebel ohnehin sichtbar sind (kein Schummeln).
 
 ---
 
@@ -347,7 +365,7 @@ KIs nutzen dieselbe `Orders`-Schnittstelle und denselben seedbaren Zufall wie de
 | M1 | Fundament, Doku & schwebendes 3D-Diorama-Brett mit Touch-Kamera | ✅ fertig |
 | M2 | Karte, Monumente der 4 Zivilisationen, 3D-Helme & Schlafsymbol | ✅ fertig |
 | M3 | Organische Gebietskarte, Besitzfarben, Nebel, Forts mit Schützen, reine Spiellogik + `tests.html` | ✅ fertig |
-| M4 | Spielbare Partie gegen 3 KIs (Planung, Haken-Bestätigung, Kampf-Animation) | offen |
+| M4 | Spielbare Partie gegen 3 KIs (Planung, Haken-Bestätigung, Kampf-Animation) | ✅ fertig |
 | M5 | Zufallsereignisse | offen |
 | M6 | Startmenü, Einstellungen, Speichern/Laden & optionale CC0-Sounds | offen |
 | M7 | PWA (`manifest.json`, Icons, Service Worker, Three.js lokal unter `/vendor`) | offen |

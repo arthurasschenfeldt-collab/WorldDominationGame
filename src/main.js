@@ -1,33 +1,30 @@
 /*
  * Einstiegspunkt: verbindet Konfiguration, Spielzustand, 3D-Szene, Kamera und HUD.
- * Meilenstein 3: organische Gebietskarte, Besitzfarben, Nebel („?“), Forts mit
- * Schützen, reine Spiellogik (siehe tests.html). Noch keine echte Partie (M4).
+ * Meilenstein 4: spielbare Partie gegen 3 KIs. Den Ablauf (Forts, Planung, Ausführung,
+ * Spielende) steuert src/ui/matchFlow.js; diese Datei verdrahtet nur alles.
  */
 import { labelAngleFor } from './render/mapLabels.js';
 import { CONFIG } from './game/config.js';
 import { CIVILIZATIONS, getCiv } from './game/civilizations.js';
 import { generateMap } from './game/mapgen.js';
-import { createInitialState, autoPlaceAllForts } from './game/state.js';
-import { resolveRound } from './game/rules.js';
+import { createInitialState } from './game/state.js';
 import { visibleTroopIds } from './game/visibility.js';
-import { setResting, adjustTroops, randomOrders } from './game/devTools.js';
+import { setResting, adjustTroops } from './game/devTools.js';
 import { createScene } from './render/scene.js';
 import { CIV_COLORS } from './render/palette.js';
 import { createCameraRig } from './render/camera.js';
 import { createTapPicker } from './ui/tapPicker.js';
 import { createTileInfo } from './ui/tileInfo.js';
 import { createDevPanel } from './ui/devPanel.js';
+import { createRoundBar } from './ui/roundBar.js';
+import { createOrderCard } from './ui/orderCard.js';
+import { createEndScreen } from './ui/endScreen.js';
+import { createMatchFlow } from './ui/matchFlow.js';
 
 const HINT_VISIBLE_MS = 7000;
 const VIEWERS = [...CIVILIZATIONS.map((c) => c.id), null]; // null = alles sehen
 
-/** Neues Spiel: Startzustand, Forts automatisch gesetzt, Schlaf-Demo aktiv. */
-function newGame() {
-  const state = autoPlaceAllForts(createInitialState(CONFIG), CONFIG);
-  return setResting(state, sleepDemoIds(state), true);
-}
-
-/** Je Zivilisation ein Base-Gebiet (keine Hauptstadt, kein Fort) für die Schlaf-Demo. */
+/** Je Zivilisation ein Base-Gebiet (keine Hauptstadt, kein Fort) für die Schlaf-Demo (Testhilfe). */
 function sleepDemoIds(state) {
   return CIVILIZATIONS.map((c) => state.territories.find((t) => t.owner === c.id
     && !t.fort && t.troops > 0 && !state.map.territories[t.id].capitalOf)?.id).filter((id) => id !== undefined);
@@ -45,7 +42,7 @@ function start() {
   const hud = document.getElementById('hud');
   const status = document.getElementById('hud-status');
 
-  let state = newGame();
+  let state = createInitialState(CONFIG); // Platzhalter, flow.newGame() setzt den echten Start
   const gen = generateMap(CONFIG);
 
   let view;
@@ -55,37 +52,36 @@ function start() {
     window.showGameError?.('3D-Grafik (WebGL) konnte nicht gestartet werden: ' + err.message);
     return;
   }
-  const { renderer, scene, board, painter, markers, decorations, capitalWalls, update: updateScene } = view;
+  const {
+    renderer, scene, board, painter, markers, decorations, capitalWalls, arrows, fx, update: updateScene,
+  } = view;
   const rig = createCameraRig(canvas, board.size);
 
-  let viewer = 'rome';
+  let viewer = CONFIG.humanPlayer;
   let selectedId = null;
-  let lastRoundText = '';
   let paintedOwners = '';
 
   const tileInfo = createTileInfo(hud, CONFIG, () => select(null));
+  const roundBar = createRoundBar(hud, {
+    onReady: () => flow.ready(),
+    onReset: () => flow.resetOrders(),
+    onFast: () => flow.toggleFast(),
+  });
+  const orderCard = createOrderCard(hud, {
+    onConfirm: (troops) => flow.confirmOrder(troops),
+    onCancel: () => flow.cancelOrder(),
+  });
+  const endScreen = createEndScreen(hud, {
+    onWatch: () => flow.watch(),
+    onNewGame: () => flow.newGame(),
+  });
   const devPanel = createDevPanel(hud, {
     onCycleViewer() {
       viewer = VIEWERS[(VIEWERS.indexOf(viewer) + 1) % VIEWERS.length];
       if (viewer) applyPerspective(viewer); // Testhilfe: Perspektive der gewählten Zivilisation
       setState(state);
     },
-    onTestRound() {
-      if (state.phase !== 'planning') { setState(newGame()); return; }
-      const seed = CONFIG.defaultSeed + state.round * 7919;
-      const orders = randomOrders(state, seed, CONFIG);
-      const { state: next, events } = resolveRound(state, orders, seed + 1, CONFIG);
-      const count = (type) => events.filter((e) => e.type === type).length;
-      lastRoundText = `Runde ${state.round}: ${orders.length} Züge, ${count('battle')} Kämpfe, `
-        + `${count('conquer')} Eroberungen`
-        + (count('retreat') ? `, ${count('retreat')} Rückzüge` : '');
-      const out = events.filter((e) => e.type === 'eliminated').map((e) => getCiv(e.player).name);
-      if (out.length) lastRoundText += ` · ausgeschieden: ${out.join(', ')}`;
-      // Angriffe auf gehaltene Hauptstädte: Mauer erbebt
-      events.filter((e) => e.type === 'battle' && e.walls > 0).forEach((e) => capitalWalls.onAttack(e.to));
-      if (next.winner) lastRoundText += ` · 🏆 ${getCiv(next.winner).name} gewinnt!`;
-      setState(next);
-    },
+    onTestRound: () => flow.finishNow(),   // Planung sofort beenden
     onToggleSleepDemo() {
       const ids = sleepDemoIds(state);
       const on = ids.some((id) => state.territories[id].resting > 0);
@@ -98,10 +94,29 @@ function start() {
     onTroops(delta) {
       if (selectedId !== null) setState(adjustTroops(state, selectedId, delta));
     },
-    onNewGame() {
-      lastRoundText = '';
-      setState(newGame());
+    onNewGame: () => flow.newGame(),
+  });
+
+  const flow = createMatchFlow({
+    config: CONFIG,
+    colors: CIV_COLORS,
+    getState: () => state,
+    setState: (next) => setState(next),
+    getViewer: () => viewer,
+    setViewer(id) {
+      viewer = id;
+      if (id) applyPerspective(id);
+      setState(state);
     },
+    select: (id) => select(id),
+    getSelected: () => selectedId,
+    arrows,
+    fx,
+    walls: capitalWalls,
+    roundBar,
+    orderCard,
+    endScreen,
+    onRefresh: () => refreshUi(),
   });
 
   /** Neuen Zustand übernehmen und alles Sichtbare aktualisieren. */
@@ -134,17 +149,15 @@ function start() {
       viewerName,
       sleepDemoOn: sleepOn,
       selected: selectedId === null ? null : state.territories[selectedId],
-      lastRound: lastRoundText,
+      lastRound: `Phase: ${flow.mode}`,
     });
-    status.textContent = `Meilenstein 3 · Runde ${state.round} · Ansicht: ${viewerName}`;
+    const me = getCiv(CONFIG.humanPlayer).shortName;
+    status.textContent = `Runde ${state.round} · Du: ${me}${viewer !== CONFIG.humanPlayer ? ` · Ansicht: ${viewerName}` : ''}`;
+    if (orderCard.isOpen) tileInfo.show(null, null, false); // Befehlskarte hat Vorrang
   }
 
-  // Antippen: gleiches Gebiet nochmal → Auswahl aufheben; daneben → aufheben
-  createTapPicker(canvas, () => rig.camera, board.group, painter.idAt, (id) => {
-    select(id === selectedId ? null : id);
-  });
-
-  setState(state);
+  // Antippen → Ablauf (Fort setzen, Start/Ziel eines Befehls, sonst Info)
+  createTapPicker(canvas, () => rig.camera, board.group, painter.idAt, (id) => flow.tap(id));
 
   // --- Größe an Bildschirm / Drehung anpassen -------------------------------
   function resize() {
@@ -165,6 +178,7 @@ function start() {
     view.surroundings.setTextAngle(angle);
   }
   applyPerspective(viewer); // feste Perspektive der gespielten Zivilisation (eigene Hauptstadt vorne)
+  flow.newGame();           // Partie starten: KIs setzen Forts, du setzt deine 2 Forts
 
   // --- Mobile Safari: Seiten-Zoom per Geste zusätzlich unterbinden ----------
   for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
@@ -186,6 +200,7 @@ function start() {
     const dt = Math.min(0.1, t - lastT);
     lastT = t;
     updateScene(t);
+    flow.tick(t);
     rig.update(dt);
     renderer.render(scene, rig.camera);
   });
@@ -197,6 +212,7 @@ function start() {
     getCamera: () => rig.camera.position.toArray().map((n) => Math.round(n * 1000) / 1000),
     getPolar: () => rig.getPolar(), getDistance: () => rig.getDistance(), getLimits: () => rig.getLimits(),
     setState, wallAttack: (id) => capitalWalls.onAttack(id),
+    flow, tap: (id) => flow.tap(id), fx,
   };
   window.__gameStarted = true; // Signal an den Fehler-Banner-Wächter
 }

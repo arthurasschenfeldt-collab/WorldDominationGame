@@ -10,6 +10,8 @@ import { CONFIG } from '../game/config.js';
 import { createMapPainter } from './mapPainter.js';
 import { createDecorations } from './decorations.js';
 import { createCapitalWalls } from './capitalWalls.js';
+import { createOrderArrows } from './orderArrows.js';
+import { createBattleFx } from './battleFx.js';
 import { createMonuments } from './monuments.js';
 import { createMarkers } from './markers.js';
 import { createTerrain } from './terrain.js';
@@ -83,6 +85,10 @@ export function createScene(canvas, gen, mapData) {
   board.group.add(monuments.group);
   const markers = createMarkers(mapData, monuments.capitalTop, terrain);
   board.group.add(markers.group);
+  const arrows = createOrderArrows(mapData, terrain);   // geplante Befehle als Pfeile
+  board.group.add(arrows.group);
+  const fx = createBattleFx(mapData, terrain);          // Marsch-, Kampf- und Eroberungs-Animationen
+  board.group.add(fx.group);
   const surroundings = createSurroundings(scene); // unerkundetes Land rund um die Karte + Ferndunst
   scene.add(surroundings.group);
 
@@ -93,7 +99,9 @@ export function createScene(canvas, gen, mapData) {
     markers.update(timeSec);
     surroundings.update(timeSec);
     capitalWalls.update(timeSec);
+    arrows.update(timeSec);
+    fx.update(timeSec);
   }
 
-  return { renderer, scene, board, painter, markers, decorations, capitalWalls, surroundings, update };
+  return { renderer, scene, board, painter, markers, decorations, capitalWalls, surroundings, arrows, fx, update };
 }

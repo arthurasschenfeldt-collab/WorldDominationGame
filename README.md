@@ -7,7 +7,8 @@ schwebenden Diorama-Brett mit 7×7 Gebieten um die Hauptstädte der anderen.
 **Jetzt spielen:** https://arthurasschenfeldt-collab.github.io/WorldDominationGame/
 
 ## Stand
-Meilenstein 3: organische Gebietskarte (45 Gebiete) im Stil einer historischen Landkarte,
+Meilenstein 4: spielbare Partie gegen 3 KIs (aggressiv, vorsichtig, Opportunist) mit animierten Kämpfen.
+Organische Gebietskarte (45 Gebiete) im Stil einer historischen Landkarte,
 vier Zivilisationen mit je 7 Start-Gebieten, kräftige Besitzfarben, verborgene Truppenzahlen auf fernen Gebieten (Nebel),
 Forts als graue Wehrtürme mit Schützen („15+X“) und die komplette Spiellogik.
 Historischer Brettspiel-Look: Pergament-Karte mit Höhenlinien und Gebietsnamen, umgeben von „unerkundetem Land“
@@ -18,6 +19,8 @@ im Stil alter Strategiekarten, realistische Helme und gerüstete Turmwächter, f
 Spielregeln und Roadmap: [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md).
 
 ## Bedienung
+- **Spielen:** Zuerst 2 eigene Gebiete antippen (Forts). Dann in jeder Runde (30 s): eigenes Gebiet antippen,
+  Nachbargebiet antippen, Truppen wählen, ✓. Mit „Fertig“ startet die Runde sofort.
 - **1 Finger:** Karte verschieben
 - **2 Finger:** zoomen (mit festen Grenzen)
 - **Tippen:** Gebiet auswählen (Info-Karte unten links)

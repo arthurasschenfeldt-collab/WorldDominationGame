@@ -35,7 +35,8 @@ src/main.js              verbindet Config, Zustand, Szene, Kamera, Antippen, Pan
 
 src/game/                REINE Logik/Daten (kein Three.js, kein DOM, kein Math.random)
   config.js              zentrale Spiel-/Balancing-Werte (u. a. capitalWallStrength 20, fortBaseStrength 15,
-                         restingDefenseMultiplier 0.85, combatChanceMin/Max 0.05/0.95, overwhelmLossMultiplier 2) + view
+                         restingDefenseMultiplier 0.85, combatChanceMin/Max 0.05/0.95, overwhelmLossMultiplier 2,
+                         humanPlayer, ai: Persönlichkeiten/Schwierigkeit/Klickzeiten) + view (u. a. view.anim)
                          (Kamera: fixedPolar, civAzimuthDeg je Zivilisation, min/maxCameraDistance; view.touch
                          Tap-Schwellen; view.capitalWall Mauer-Animation; Licht, Himmel, Besitzfarben view.colors,
                          Umgebung view.surroundings – nur Zahlen/Farben)
@@ -54,7 +55,10 @@ src/game/                REINE Logik/Daten (kein Three.js, kein DOM, kein Math.r
                          conquer, retreat, void, eliminated, victory, production)
   round.js               Planungsphase: startPlanning, planOrder, timeLeftMs, markReady, isPlanningOver, resetPlayerOrders
   visibility.js          Nebel: visibleTroopIds(state, viewer), viewFor()
-  devTools.js            nur Test-Hilfen (setResting, adjustTroops, randomOrders) – keine KI!
+  ai.js                  KI (3 Persönlichkeiten, Schwierigkeit aus config.ai): planAiOrders, planAllAiOrders,
+                         aiPersonalities – nutzt addOrder, nur seedbarer Zufall
+  replay.js              applyEvent(state, event) für die Schritt-für-Schritt-Anzeige, battleResultText
+  devTools.js            nur Test-Hilfen (setResting, adjustTroops, randomOrders)
 
 src/render/              Three.js-Darstellung
   layout3d.js            BOARD_SIZE 7, TILE_TOP, uvToLocal()/localToUv()
@@ -87,6 +91,8 @@ src/render/              Three.js-Darstellung
   markers.js             sync(state, visibleIds): Helme (nur >0 und sichtbar), Plaketten in Besitzfarbe mit Goldrand
                          (Aufpoppen), Forts + Wächter mit geteilter Plakette „15 | +X“, Mond-Medaillon für Ruhe;
                          im Nebel KEINE Anzeige (kein „?“)
+  orderArrows.js         geschwungene Befehlspfeile mit Zahl: set([{from,to,troops,color}])
+  battleFx.js            Animationen: march, battle (Kopfnüsse + „−4 / −2“), flash (Eroberung), toast, clear
   scene.js               Renderer, Licht, Umgebungsspiegelung (RoomEnvironment), baut alles zusammen
   camera.js              eigener Kamera-Regler (keine MapControls, Werte aus config.view.camera): FESTE Neigung und
                          FESTE Blickrichtung je Zivilisation (setCivilization), KEINE Drehung/Kippung; 1 Finger
@@ -98,10 +104,16 @@ src/ui/                  DOM-Oberfläche
   tapPicker.js           Tap-Erkennung (≤12 px, ≤550 ms, 1 Finger) + Raycast → Gebiets-id (über painter.idAt),
                          Rückfall auf die Kartenebene, wenn der Strahl nichts trifft
   tileInfo.js            Info-Karte zum gewählten Gebiet (nebel-bewusst), Linien-Icons je Zeile
-  devPanel.js            🧪 Vorschau-Panel (Ansicht wechseln, Testrunde, Schlaf, Truppen, Neues Spiel)
+  matchFlow.js           Ablauf der Partie: Forts setzen → Planung (Timer, Befehle) → Ausführung (Ereignisse
+                         animiert) → Ende/Zuschauen; tap(id), tick(t), newGame(), watch()
+  roundBar.js            Rundenleiste oben: Phase, Hinweis, Countdown, „Fertig“, „Zurücksetzen“, „Zeitraffer“
+  orderCard.js           Befehlskarte: − / + / Alle, ✓, Verteidigung des Ziels
+  endScreen.js           Sieg/Niederlage mit „Weiter zuschauen“ / „Neues Spiel“
+  devPanel.js            🧪 Vorschau-Panel (Ansicht wechseln, Planung sofort beenden, Schlaf, Truppen, Neues Spiel)
 
-tests/                   harness.js (Mini-Test-Runner), helpers.js, map.test.js, rules.test.js, architecture.test.js
-docs/GAME_DESIGN.md      Spielregeln, Annahmen (A1–A44), Darstellung, Roadmap
+tests/                   harness.js (Mini-Test-Runner), helpers.js, map.test.js, rules.test.js, ai.test.js,
+                         architecture.test.js
+docs/GAME_DESIGN.md      Spielregeln, Annahmen (A1–A49), Darstellung, Roadmap
 vendor/                  später: Three.js lokal für die Offline-PWA
 ```
 
@@ -127,7 +139,10 @@ vendor/                  später: Three.js lokal für die Offline-PWA
   Kampf-Events mit `walls > 0`.
 - **HUD-Stil:** Pergament-Karten (`--parchment`, Messingrand `--brass`, Serifenschrift `--serif`) und runde Holz-Knöpfe (`--wood`) mit SVG-Linien-Icons – keine Emojis in Bedienelementen.
 - **Umgebung:** Alles in surroundings.js liegt außerhalb der Karte und nie höher als die Kartenoberfläche (TILE_TOP). Neuen Kartenschmuck als Eintrag in `view.surroundings.ornaments` anlegen (type: rose/ship/anchor/scale/cartouche). Nichts darf über den Kartenrand ragen; an der Kante gibt es keinen Rahmen und keinen hellen Saum, nur Tuschelinie + Schatten (`ctx.shadowBlur`).
-- `window.__game` (getState/select/getSelected/getViewer/idAt/getAzimuth/getCamera/getPolar/getDistance/getLimits/setState/wallAttack) ist nur für Browser-Tests gedacht.
+- **Partie-Ablauf:** Nur `matchFlow.js` entscheidet über Phasen. Er ruft Regeln (`planOrder`, `resolveRound`,
+  `planAllAiOrders`) und zeigt Ereignisse über `applyEvent` + `fx`/`arrows`. Am Ende jeder Ausführung wird immer
+  der echte Endzustand aus `resolveRound` übernommen.
+- `window.__game` (getState/select/getSelected/getViewer/idAt/getAzimuth/getCamera/getPolar/getDistance/getLimits/setState/wallAttack/flow/tap/fx) ist nur für Browser-Tests gedacht.
 - **Gesten testen:** Playwright + CDP `Input.dispatchTouchEvent` mit mehreren Touch-Punkten. Die Kameraposition je Schritt über `__game.getCamera()` aufzeichnen und auf Sprünge prüfen.
 
 ## Testen ohne Computer
@@ -206,9 +221,12 @@ vendor/                  später: Three.js lokal für die Offline-PWA
     zurückgedreht), Feld `wallBreached` (überflüssig, siehe A44).
   - `tests.html` mit 58 Tests.
 
-## Nächste Session: Meilenstein 4 – Spielbare Partie gegen 3 KIs
-1. **Spielstart:** Fort-Platzierung per Tippen (2 Forts, `canPlaceFort`/`placeFort`), KIs setzen mit `autoFortChoice`.
-2. **Planungsphase-UI:** 30-s-Countdown (`round.js`) und „Fertig“-Button. Tap auf eigenes Gebiet und dann Nachbar öffnet die Befehlskarte: Truppenzahl wählen (−/+ / Alle), bei Angriff gegnerische Stärke anzeigen (nur wenn sichtbar), ✓ bestätigen (`planOrder`). Geplante Pfeile auf der Karte, „Runde zurücksetzen“ (`resetPlayerOrders`).
-3. **KI** in `src/game/ai.js` mit 3 Persönlichkeiten (Kapitel 11). Sie nutzt `addOrder` und simulierte Klickzeiten (A5), nur seedbarer Zufall.
-4. **Ausführphase:** `resolveRound` → Events nacheinander animieren (Truppen-Marsch, witzige Kampf-Animation, Ergebnis „−4 / −2“, Eroberung färbt die Karte um), dann nächste Runde.
-5. **Ende:** Sieg-/Niederlage-Anzeige, „Weiter zuschauen“. Das 🧪-Panel bleibt als Testhilfe erhalten.
+- **Meilenstein 4 (spielbare Partie gegen 3 KIs) abgeschlossen:**
+  - Fort-Platzierung per Tippen, Planung mit 30-s-Countdown, Befehlskarte, Pfeile, Fertig/Zurücksetzen.
+  - KI aus DeepSeek-Entwurf geprüft und korrigiert (Fort-Truppen, Feldnamen, doppelte Verplanung, addOrder,
+    Hinterland, gebündelte Angriffe), 3 Persönlichkeiten, Schwierigkeit in config.ai.
+  - Ausführphase animiert (Marsch, Kopfnüsse, „−4 / −2“, Farbring, Rückzug, Fall), Zeitraffer, Nebel-bewusst.
+  - Sieg/Niederlage, „Weiter zuschauen“. `tests.html` mit 69 Tests.
+
+## Nächste Session: Meilenstein 5 – Zufallsereignisse
+Siehe `docs/GAME_DESIGN.md` Kapitel 10 (`src/game/events.js`, höchstens 1 Ereignis pro Runde nach der Ausführung).

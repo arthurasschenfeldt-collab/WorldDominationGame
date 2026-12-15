@@ -40,7 +40,7 @@ export function createDevPanel(root, actions) {
   };
 
   const viewer = btn('👁 Ansicht als: Rom', actions.onCycleViewer);
-  const testRound = btn('🎲 Testrunde (Zufallszüge)', actions.onTestRound);
+  const testRound = btn('⏩ Planung sofort beenden', actions.onTestRound);
   const sleepDemo = btn('💤 Schlaf-Demo: AN', actions.onToggleSleepDemo);
   const sleepSel = btn('💤 Gewähltes Gebiet schlafen lassen', actions.onToggleSleepSelected);
   const plus = btn('+1 Truppe', () => actions.onTroops(1));

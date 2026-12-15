@@ -279,3 +279,136 @@ body {
   /* Hochformat: Info-Karte über dem Hinweis, schmaler */
   #tile-info { width: calc(100vw - 100px); font-size: 13px; }
 }
+
+/* ==========================================================
+   Meilenstein 4: Rundenleiste, Befehlskarte, Spielende
+   ========================================================== */
+
+#round-bar {
+  top: calc(var(--safe-top) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 360px));
+  min-width: 300px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+}
+
+.round-bar__timer {
+  --left: 1;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: conic-gradient(#7a5a30 calc(var(--left) * 360deg), rgba(120, 84, 40, 0.15) 0);
+  font-weight: 700;
+  font-size: 17px;
+}
+.round-bar__timer span {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #f6ecd2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.round-bar__timer.is-urgent { background: conic-gradient(#b0281c calc(var(--left) * 360deg), rgba(176, 40, 28, 0.15) 0); }
+.round-bar__timer[hidden] { display: none; }
+
+.round-bar__texts { flex: 1; min-width: 0; }
+.round-bar__title { font-weight: 700; font-size: 15px; }
+.round-bar__sub { font-size: 12.5px; font-style: italic; opacity: 0.85; line-height: 1.3; }
+
+.round-bar__button {
+  flex: none;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--brass);
+  background: rgba(120, 84, 40, 0.08);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.round-bar__button[hidden] { display: none; }
+.round-bar__button.is-primary { background: var(--wood); color: #f3e3bf; font-weight: 700; }
+.round-bar__button.is-on { background: #7a5a30; color: #f6ecd2; }
+.round-bar__button:active { transform: scale(0.95); }
+
+#order-card {
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 14px);
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 28px));
+  padding-right: 48px;
+  z-index: 5;
+}
+.order-card__title { font-weight: 700; font-size: 16px; }
+.order-card__kind { font-size: 13px; margin-top: 2px; }
+.order-card__kind.is-attack { color: #8f1d14; font-weight: 700; }
+.order-card__enemy { font-size: 12.5px; margin-top: 4px; opacity: 0.85; }
+.order-card__enemy[hidden] { display: none; }
+.order-card__row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.order-card__btn {
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: 12px;
+  border: 1.5px solid var(--brass);
+  background: rgba(120, 84, 40, 0.08);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.order-card__btn:disabled { opacity: 0.35; }
+.order-card__btn.is-all { padding: 0 12px; }
+.order-card__btn.is-ok { margin-left: auto; min-width: 64px; background: var(--wood); color: #f3e3bf; }
+.order-card__value { min-width: 44px; text-align: center; font-size: 24px; font-weight: 700; }
+.order-card__error { color: #8f1d14; font-size: 12.5px; margin-top: 6px; min-height: 1em; }
+
+#end-screen {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(380px, calc(100vw - 40px));
+  text-align: center;
+  padding: 22px 20px 18px;
+  z-index: 10;
+}
+.end-screen__title { font-size: 30px; font-weight: 700; letter-spacing: 0.06em; font-variant: small-caps; color: #6b2a18; }
+#end-screen.is-win .end-screen__title { color: #8a6a1a; }
+.end-screen__text { margin: 8px 0 14px; font-style: italic; }
+.end-screen__row { display: flex; gap: 10px; justify-content: center; }
+.end-screen__button { text-align: center; flex: 1; }
+.end-screen__button[hidden] { display: none; }
+
+/* Hochformat (Handy): Rundenleiste unter dem Titel, volle Breite */
+@media (orientation: portrait), (max-width: 760px) {
+  #round-bar {
+    top: calc(var(--safe-top) + 74px);
+    left: calc(var(--safe-left) + 10px);
+    right: calc(var(--safe-right) + 10px);
+    transform: none;
+    width: auto;
+    min-width: 0;
+  }
+  .round-bar__button span { display: none; }
+}

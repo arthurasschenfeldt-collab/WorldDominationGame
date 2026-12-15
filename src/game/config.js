@@ -44,6 +44,43 @@ export const CONFIG = Object.freeze({
   roundDurationSec: 30,      // Planungsphase in Sekunden
   maxRounds: 200,            // (Annahme) Sicherheitsgrenze gegen Endlosspiele
 
+  // --- KI (Meilenstein 4, src/game/ai.js) ---------------------------------
+  humanPlayer: 'rome',            // (Annahme bis zum Startmenü in M6) Der Mensch spielt Rom
+  ai: Object.freeze({
+    difficulty: 'normal',         // 'easy' | 'normal' | 'hard'
+    // Persönlichkeiten der KIs in Reihenfolge der übrigen Zivilisationen (Rom = Mensch →
+    // Ägypten aggressiv, Griechenland vorsichtig, Babylon Opportunist)
+    personalities: Object.freeze(['aggressive', 'cautious', 'opportunist']),
+    // Klickzeitpunkte als Anteil der Planungszeit [von, bis] (Annahme A5)
+    clickWindow: Object.freeze({
+      aggressive: Object.freeze([0.05, 0.3]),
+      cautious: Object.freeze([0.6, 0.9]),
+      opportunist: Object.freeze([0.3, 0.7]),
+    }),
+    // Zielbewertung (höher = attraktiver)
+    score: Object.freeze({
+      empty: 100, weakBase: 50, resting: 5, production: 5, enemy: 3, capital: 12,
+      opportunistWeak: 25, opportunistNeutral: 10,
+    }),
+    levels: Object.freeze({
+      // threshold: Angriff ab Verhältnis gesendet : Verteidigungsstärke
+      // overkill: Faktor über dem Mindestbedarf, cautiousReserve: Anteil, der stehen bleibt
+      // maxOrders: Befehle je Runde, topN: Auswahl unter den besten N Zielen, clickSpread: Streuung
+      easy: Object.freeze({
+        threshold: Object.freeze({ aggressive: 1.5, cautious: 2.5, opportunist: 1.6 }),
+        overkill: 1.0, cautiousReserve: 0.1, maxOrders: 3, topN: 3, clickSpread: 0.2,
+      }),
+      normal: Object.freeze({
+        threshold: Object.freeze({ aggressive: 1.0, cautious: 2.0, opportunist: 1.2 }),
+        overkill: 1.3, cautiousReserve: 0.2, maxOrders: 8, topN: 1, clickSpread: 0.1,
+      }),
+      hard: Object.freeze({
+        threshold: Object.freeze({ aggressive: 1.0, cautious: 1.8, opportunist: 1.1 }),
+        overkill: 1.5, cautiousReserve: 0.35, maxOrders: 14, topN: 1, clickSpread: 0.05,
+      }),
+    }),
+  }),
+
   // --- Zufall ------------------------------------------------------------
   defaultSeed: 12345,        // Startwert für den seedbaren Zufall (mulberry32)
   eventChancePerRound: 0.25, // (Annahme) Chance auf ein Zufallsereignis je Runde (ab M5)
@@ -75,6 +112,17 @@ export const CONFIG = Object.freeze({
       tapMaxMs: 550,         // längere Berührungen sind kein Tap
     }),
     // Hauptstadt-Mauer (Darstellung): 20 Soldaten auf einem Mauerring um die Stadt
+    // Ausführphase (Meilenstein 4): Dauer der Animationen in Sekunden
+    anim: Object.freeze({
+      march: 0.75,           // Helm marschiert zum Ziel
+      battle: 1.5,           // Kopfnüsse + Ergebnis „−4 / −2“
+      flash: 0.45,           // Farbring bei Eroberung
+      retreat: 0.7,          // Rückzug
+      eliminated: 2.2,       // „… fällt!“
+      gap: 0.12,             // Pause zwischen zwei Ereignissen
+      fastFactor: 0.3,       // Zeitraffer: Dauer × Faktor
+      spectatePause: 1.2,    // Zuschauen: kurze Pause statt 30 s Planung
+    }),
     capitalWall: Object.freeze({
       radius: 0.52,          // Abstand des Mauerrings vom Stadtzentrum (3D-Einheiten)
       segments: 30,          // Mauerstücke rundum (außerhalb des Hauptstadt-Gebiets entfallen sie)
