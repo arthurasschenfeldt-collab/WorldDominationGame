@@ -48,10 +48,8 @@ export const CONFIG = Object.freeze({
   view: Object.freeze({
     camera: Object.freeze({
       fov: 40,               // Bildwinkel in Grad
-      startPolar: 0.9,       // Start-Neigung (0 = senkrecht von oben)
+      fixedPolar: 0.88,      // feste Neigung: schräge Brettspiel-Sicht (≈ 50° von oben), kippt nie
       startAzimuth: 0,       // Standard-Ausrichtung: Norden oben
-      minPolar: 0.15,        // fast von oben
-      maxPolar: 1.15,        // flachster Blickwinkel (≈ 66°)
       minDistance: 2.6,      // nächster Zoom
       maxZoomOut: 1.3,       // weitester Zoom = Faktor × „alles passt“
       startZoom: 0.92,       // Start-Abstand = Faktor × „alles passt“
@@ -75,6 +73,20 @@ export const CONFIG = Object.freeze({
       fillColor: 0xbcd4ff,   // kühles Gegenlicht
       fillIntensity: 0.45,
       envIntensity: 0.22,    // Umgebungsspiegelung (klein → matt)
+    }),
+    // Kräftige, eindeutige Besitzfarben (Karte, Helm-Sockel, Badges, Gebäude-Tönung, Wächter)
+    colors: Object.freeze({
+      rome: 0xc4161c,        // Kaiserrot
+      egypt: 0xf0a000,       // Safrangelb/Gold
+      greece: 0x1d5fd6,      // Königsblau
+      babylon: 0x12924a,     // Smaragdgrün
+      neutral: 0x9b9384,     // Steingrau (neutrale Gebiete: helles Pergament, graue Kante)
+    }),
+    // Wolken: nur außerhalb des Rahmens und unterhalb der Spielfläche
+    clouds: Object.freeze({
+      clearance: 0.4,        // Mindestabstand (3D-Einheiten) jeder Wolke zum Rahmen
+      maxTop: -0.35,         // höchster Punkt einer Wolke (Kartenoberfläche liegt bei +0.1)
+      underTop: -0.55,       // höchster Punkt der Wolkendecke unter dem Brett
     }),
     sky: Object.freeze({
       top: '#7fbfee',        // klares Himmelblau

@@ -59,7 +59,7 @@ export function createTileInfo(root, config, onClose) {
       else row('Truppen', t.troops === 0 ? '0 (kein Helm)' : String(t.troops));
       if (t.resting > 0) row('Ruhend', `${t.resting} 💤 (dürfen diese Runde nicht weiterziehen)`);
     } else {
-      row('Truppen', '? (im Nebel – grenzt nicht an dein Gebiet)');
+      row('Truppen', 'verborgen (grenzt nicht an dein Gebiet)');
     }
     row('Produktion', `+${info.production} pro Runde`);
     if (info.capitalOf) {

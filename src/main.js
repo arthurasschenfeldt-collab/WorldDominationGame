@@ -186,6 +186,7 @@ function start() {
     getState: () => state, select, getSelected: () => selectedId,
     getViewer: () => viewer, idAt: painter.idAt, getAzimuth: () => rig.getAzimuth(),
     getCamera: () => rig.camera.position.toArray().map((n) => Math.round(n * 1000) / 1000),
+    getPolar: () => rig.getPolar(),
   };
   window.__gameStarted = true; // Signal an den Fehler-Banner-Wächter
 }

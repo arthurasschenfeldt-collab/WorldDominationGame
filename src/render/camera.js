@@ -5,10 +5,10 @@
  *   1 Finger                         → Brett verschieben
  *   2 Finger auseinander/zusammen    → zoomen
  *   2 Finger drehen (wie ein Regler) → Brett um volle 360° drehen
- *   2 Finger gemeinsam seitlich/hoch → ebenfalls drehen bzw. neigen (MapControls)
+ *   2 Finger gemeinsam seitlich       → ebenfalls drehen (MapControls)
  *   Maus: links = verschieben, rechts = drehen, Rad = zoomen
  *
- * Grenzen: Neigung nur zwischen „fast von oben“ und „schräg“ (nie unter das Brett),
+ * Grenzen: Die Neigung ist FEST (config.view.camera.fixedPolar, schräge Brettspiel-Sicht),
  * Zoom passend zur Bildschirmform, Blickpunkt bleibt über dem Brett.
  * resetNorth() dreht sanft in die Standard-Ausrichtung zurück (Kompass-Knopf).
  */
@@ -19,7 +19,7 @@ import { CONFIG } from '../game/config.js';
 // Alle Kamera-Werte stehen zentral in src/game/config.js (view.camera)
 const C = CONFIG.view.camera;
 const FOV = C.fov;
-const START_POLAR = C.startPolar;
+const START_POLAR = C.fixedPolar; // Neigung ist fest (schräge Brettspiel-Sicht)
 const START_AZIMUTH = C.startAzimuth;
 const TARGET_Y = C.targetY;
 const START_ZOOM = C.startZoom;
@@ -42,8 +42,9 @@ export function createCameraRig(canvas, boardSize) {
   controls.rotateSpeed = C.rotateSpeed;
   controls.panSpeed = C.panSpeed;
   controls.zoomSpeed = C.zoomSpeed;
-  controls.minPolarAngle = C.minPolar;
-  controls.maxPolarAngle = C.maxPolar;
+  // Neigung gesperrt: Drehen und Zoomen kippen die Perspektive nie
+  controls.minPolarAngle = C.fixedPolar;
+  controls.maxPolarAngle = C.fixedPolar;
   controls.minAzimuthAngle = -Infinity;  // volle 360° Drehung
   controls.maxAzimuthAngle = Infinity;
   controls.minDistance = C.minDistance;
@@ -89,6 +90,13 @@ export function createCameraRig(canvas, boardSize) {
     offset.setFromSpherical(spherical);
     camera.position.copy(controls.target).add(offset);
     camera.lookAt(controls.target);
+  }
+
+  /** Aktuelle Neigung (Radiant, 0 = von oben) – für Tests. */
+  function getPolar() {
+    offset.copy(camera.position).sub(controls.target);
+    spherical.setFromVector3(offset);
+    return spherical.phi;
   }
 
   /** Kompass-Knopf: sanft zurück nach Norden drehen (Zoom/Position bleiben). */
@@ -198,5 +206,5 @@ export function createCameraRig(canvas, boardSize) {
     smoothZoom(dt);
   }
 
-  return { camera, controls, resize, resetView, resetNorth, getAzimuth, update };
+  return { camera, controls, resize, resetView, resetNorth, getAzimuth, getPolar, update };
 }

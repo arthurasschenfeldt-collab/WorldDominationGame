@@ -8,7 +8,7 @@ schwebenden Diorama-Brett mit 7×7 Gebieten um die Hauptstädte der anderen.
 
 ## Stand
 Meilenstein 3: organische Gebietskarte (45 Gebiete) im Stil einer historischen Landkarte,
-vier Zivilisationen mit je 7 Start-Gebieten, Besitzfarben, Nebel („?“) für ferne Truppen,
+vier Zivilisationen mit je 7 Start-Gebieten, kräftige Besitzfarben, verborgene Truppenzahlen auf fernen Gebieten (Nebel),
 Forts als graue Wehrtürme mit Schützen („15+X“) und die komplette Spiellogik.
 Historischer Brettspiel-Look: flaches Brett mit Holzrahmen in den Wolken, Pergament-Karte mit Höhenlinien
 und Gebietsnamen, realistische Helme und gerüstete Turmwächter, freie 360°-Drehung mit Kompass.
@@ -23,7 +23,7 @@ Spielregeln und Roadmap: [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md).
 - **🧭 unten rechts:** sanft nach Norden ausrichten
 - **Tippen:** Gebiet auswählen (Info-Karte unten links)
 - **⟲ unten rechts:** Ansicht zurücksetzen
-- **🧪 oben rechts:** Vorschau-Panel (Ansicht wechseln, Testrunde, Schlafsymbol, Truppen)
+- **Regler-Knopf oben rechts:** Vorschau-Panel (Ansicht wechseln, Testrunde, Schlafsymbol, Truppen)
 
 ## Technik
 Reines HTML, CSS und JavaScript ohne Build-Schritt. 3D mit [Three.js](https://threejs.org/)

@@ -1,15 +1,11 @@
 /*
  * Farben der Zivilisationen und Landschaften (nur Optik).
  */
+import { CONFIG } from '../game/config.js';
 
 /** Erkennungsfarbe je Zivilisation (Helm-Sockel, Zahlen-Schild, Rand, Flagge). */
-export const CIV_COLORS = Object.freeze({
-  rome: 0xb8362c,     // Purpurrot
-  egypt: 0xd9a21b,    // Gold
-  greece: 0x2f6fc0,   // Ägäisblau
-  babylon: 0x2f8f57,  // Gartengrün
-  neutral: 0x8a857b,  // Steingrau
-});
+// Werte stehen zentral in src/game/config.js (view.colors)
+export const CIV_COLORS = CONFIG.view.colors;
 
 /** Bodenfarben der Felder je Region (leichte Variation pro Feld). */
 export const BIOME_COLORS = Object.freeze({

@@ -34,7 +34,8 @@ style.css                Vollbild-Layout, Touch-Regeln, HUD, Panels, Fehler-Bann
 src/main.js              verbindet Config, Zustand, Szene, Kamera, Antippen, Panels, Render-Schleife
 
 src/game/                REINE Logik/Daten (kein Three.js, kein DOM, kein Math.random)
-  config.js              zentrale Spiel-/Balancing-Werte + view (Kamera, Licht, Himmel – nur Zahlen/Farben)
+  config.js              zentrale Spiel-/Balancing-Werte + view (Kamera inkl. fixedPolar, Licht, Himmel,
+                         Besitzfarben view.colors, Wolken-Abstände view.clouds – nur Zahlen/Farben)
   rng.js                 mulberry32 + randInt
   civilizations.js       4 Zivilisationen (id, Name, feste Ecke, Hypetext)
   names.js               Gebietsnamen (Base historisch, Mitte erfunden)
@@ -51,7 +52,7 @@ src/game/                REINE Logik/Daten (kein Three.js, kein DOM, kein Math.r
 
 src/render/              Three.js-Darstellung
   layout3d.js            BOARD_SIZE 7, TILE_TOP, uvToLocal()/localToUv()
-  palette.js             Erkennungsfarben, Bodenfarben, Materialfarben
+  palette.js             CIV_COLORS (= config.view.colors), Bodenfarben, Materialfarben
   biomes.js              Landschaft je Gebiet (Base = Zivilisation, neutral → nächste Ecke)
   terrain.js             Höhenprofil (Hügel/Berge, flach um Anker/Hauptstadt/Wasser/Rand): heightAt, slopeAt, peaks
   water.js               Nil, Euphrat, Ägäis-Bucht (nur Optik), waterDepth(), riverPoint()
@@ -70,12 +71,14 @@ src/render/              Three.js-Darstellung
   monuments.js           4 Wahrzeichen (verkleinert) am Hauptstadt-Anker + Flaggen, capitalTop
   helmets.js             realistische Helme (Galea, Nemes, korinthisch, Spangenhelm) + neutraler Marker,
                          helmetMaterial (metallisch), guardGeometry(owner) = gerüsteter Turmwächter
-  clouds.js              Wolken: Kranz um den Rahmen, Decke darunter, ziehender Horizont, Nebel-Sprites
-  markers.js             sync(state, visibleIds): Helme (nur >0), Zahlen mit Aufpoppen, Nebel-„?“,
-                         Forts + Wächter (je Besitzer) mit „15+X“, Zzz – alles auf Geländehöhe
+  clouds.js              Wolken: Kranz um den Rahmen, Decke darunter, ziehender Horizont; jeder Ballen wird
+                         gegen config.view.clouds geprüft (keepOutside/keepUnder/keepFar), keine Nebel-Sprites
+  markers.js             sync(state, visibleIds): Helme (nur >0 und sichtbar), Plaketten in Besitzfarbe mit Goldrand
+                         (Aufpoppen), Forts + Wächter mit geteilter Plakette „15 | +X“, Mond-Medaillon für Ruhe;
+                         im Nebel KEINE Anzeige (kein „?“)
   scene.js               Renderer, Licht, Umgebungsspiegelung (RoomEnvironment), baut alles zusammen
-  camera.js              MapControls (Werte aus config.view.camera): freie 360°-Drehung, Twist-Geste mit Nachlauf,
-                         geglätteter Zoom, Neigungs-/Zoom-/Pan-Grenzen, resetNorth() (Kompass), getAzimuth()
+  camera.js              MapControls (Werte aus config.view.camera): FESTE Neigung, freie 360°-Drehung, Twist-Geste
+                         mit Nachlauf, geglätteter Zoom, Zoom-/Pan-Grenzen, resetNorth(), getAzimuth(), getPolar()
 
 src/ui/                  DOM-Oberfläche
   errorBanner.js         Fehler-Banner (klassisches Skript, kein Modul)
@@ -84,7 +87,7 @@ src/ui/                  DOM-Oberfläche
   devPanel.js            🧪 Vorschau-Panel (Ansicht wechseln, Testrunde, Schlaf, Truppen, Neues Spiel)
 
 tests/                   harness.js (Mini-Test-Runner), helpers.js, map.test.js, rules.test.js, architecture.test.js
-docs/GAME_DESIGN.md      Spielregeln, Annahmen (A1–A32), Darstellung, Roadmap
+docs/GAME_DESIGN.md      Spielregeln, Annahmen (A1–A34), Darstellung, Roadmap
 vendor/                  später: Three.js lokal für die Offline-PWA
 ```
 
@@ -94,7 +97,7 @@ vendor/                  später: Three.js lokal für die Offline-PWA
 - **Statische Kartendaten** (`state.map`) ändern sich nie. Die Grafik ruft zusätzlich `generateMap(CONFIG)` auf, um die Formen zu bekommen; das Ergebnis ist deterministisch.
 - **Ecken fest:** Rom NW (u<0,v<0), Ägypten NO, Griechenland SW, Babylon SO.
 - **Karte spiegelsymmetrisch:** Saatpunkte nur für ein Viertel in `mapgen.js`. Änderungen dort wirken für alle fair.
-- **Sprites** (Zahlen, „?“, Nebel, Zzz) liegen auf Ebene 1 und werden beim Raycast ignoriert.
+- **Sprites** (Plaketten, Mond-Medaillon) liegen auf Ebene 1 und werden beim Raycast ignoriert.
 - **Lesbarkeit zuerst:** Neue Deko immer über `put()` in decorations.js platzieren (prüft `isFree`: Namen, Grenzen, Anker, Hauptstädte, Wasser). Namensflächen kommen aus `mapLabels.js`.
 - **Darstellungs-Werte** (Kamera, Licht, Himmel) stehen in `CONFIG.view` – dort anpassen, nicht im Render-Code.
 - **Höhen:** Alles, was auf der Karte steht, nutzt `TILE_TOP + terrain.heightAt(u, v)`. Gelände ist rein optisch.
@@ -102,7 +105,9 @@ vendor/                  später: Three.js lokal für die Offline-PWA
 - **Performance:** Wiederkehrendes als InstancedMesh, Modelle mit `mergeParts` verschmelzen, Pixelratio ≤ 2, nur 1 schattenwerfendes Licht. Karten-Textur nur bei Besitzwechsel neu malen (~1 Mio. Pixel).
 - **Besitzwechsel:** main.js ruft `painter.paint(owners)` und `decorations.recolor(owners, CIV_COLORS)` gemeinsam auf.
 - **Kompass-Knopf** (`#btn-compass` in index.html): Die SVG-Rose wird jedes Bild um `rig.getAzimuth()` gedreht.
-- `window.__game` (getState/select/getSelected/getViewer/idAt/getAzimuth/getCamera) ist nur für Browser-Tests gedacht.
+- **HUD-Stil:** Pergament-Karten (`--parchment`, Messingrand `--brass`, Serifenschrift `--serif`) und runde Holz-Knöpfe (`--wood`) mit SVG-Linien-Icons – keine Emojis in Bedienelementen.
+- **Wolken prüfen:** Neue Wolken immer über die Regeln in clouds.js anlegen. Für einen Check `clouds.puffs` über die Animationszeit gegen `view.clouds` prüfen.
+- `window.__game` (getState/select/getSelected/getViewer/idAt/getAzimuth/getCamera/getPolar) ist nur für Browser-Tests gedacht.
 - **Gesten testen:** Playwright + CDP `Input.dispatchTouchEvent` mit mehreren Touch-Punkten. Die Kameraposition je Schritt über `__game.getCamera()` aufzeichnen und auf Sprünge prüfen.
 
 ## Testen ohne Computer
@@ -145,6 +150,14 @@ vendor/                  später: Three.js lokal für die Offline-PWA
   - Neue Details (Büsche, Ufer, Brücken) mit strikter Lesbarkeits-Regel.
   - Weiche Kamera (Damping, Twist-Nachlauf, Zoom-Glättung, sprungfreie Fingerwechsel).
   - Darstellungswerte in `config.view`.
+  - 51 Tests.
+- **4. Upgrade (Klarheit & Bedienung) abgeschlossen:**
+  - Kräftige Besitzfarben.
+  - Feste schräge Neigung, 360° mit 2 Fingern.
+  - Wolken mit geprüftem Abstand (0 Verstöße).
+  - Kein „?“ mehr.
+  - Edle Plaketten (`15 | +X`, Mond-Medaillon).
+  - HUD im Pergament-/Holz-Stil mit SVG-Icons.
   - 51 Tests.
 
 ## Nächste Session: Meilenstein 4 – Spielbare Partie gegen 3 KIs

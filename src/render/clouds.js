@@ -1,34 +1,27 @@
 /*
  * Wolken rund um und unter dem schwebenden Brett (rein atmosphärisch).
  *
- * Drei Schichten aus weichen Wolkenballen (ein einziges InstancedMesh):
- *   1. Kranz: dichte Wolken direkt um den Rahmen, knapp unter der Kartenkante
- *      → das Brett „sitzt“ in den Wolken, die Karte bleibt frei.
- *   2. Unterseite: eine Wolkendecke unter dem Brett.
- *   3. Horizont: lockere Wolken weiter draußen und tiefer, ziehen langsam im Kreis.
- * Dazu weiche Nebelschwaden (Sprites), die über den Rändern treiben.
- * Leichte Animation: Wippen und langsames Ziehen.
+ * Drei Schichten aus weichen Wolkenballen (InstancedMesh):
+ *   1. Kranz: Wolken rund um den Rahmen, unterhalb der Kartenhöhe
+ *   2. Unterseite: eine Wolkendecke unter dem Brett
+ *   3. Horizont: lockere Wolken weiter draußen und tiefer, ziehen langsam im Kreis
+ *
+ * Sicherheitsregel (config.view.clouds): Jeder einzelne Wolkenballen wird nach dem
+ * Platzieren geprüft – inklusive seiner Schwebe-Bewegung. Er liegt entweder
+ *   - außerhalb des Rahmens (+ clearance) UND mit seiner Oberkante unter maxTop, oder
+ *   - als Wolkendecke komplett unter dem Brett (Oberkante unter underTop).
+ * So ragt keine Wolke in Brett, Rahmen, Berge, Städte, Türme oder Badges.
  */
 import * as THREE from 'three';
 import { mulberry32 } from '../game/rng.js';
+import { CONFIG } from '../game/config.js';
 import { HALF } from './layout3d.js';
 
-function softTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const ctx = c.getContext('2d');
-  // mehrere weiche Kleckse → wolkige statt runde Form
-  for (const [x, y, r, a] of [[64, 70, 56, 0.5], [40, 64, 34, 0.35], [90, 62, 36, 0.35], [62, 46, 30, 0.3]]) {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(255, 255, 255, ${a})`);
-    g.addColorStop(1, 'rgba(250, 252, 255, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 128, 128);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
+const RULES = CONFIG.view.clouds;
+const FRAME_OUTER = HALF + 0.24;  // Außenkante des Holzrahmens (board.js: FRAME_W)
+const BOB = 0.06;                 // max. Auf/Ab-Bewegung
+const DRIFT = 0.12;               // max. seitliches Treiben
+const FLAT = 0.6;                 // Wolkenballen sind abgeflacht (Höhe = 0.6 × Breite)
 
 export function createClouds() {
   const rng = mulberry32(99);
@@ -37,44 +30,73 @@ export function createClouds() {
   const horizon = new THREE.Group(); // diese Schicht dreht sich langsam
   group.add(horizon);
 
-  const puffs = []; // { cloud, dx, dy, dz, s }
-  const layers = { near: [], under: [], far: [] };
+  const near = [];  // { x, y, z, s, phase }
+  const far = [];
 
-  function addCloud(layer, x, y, z, size, count) {
-    const cloud = { x, y, z, phase: rng() * 6, layer };
-    const spread = layer === 'near' ? 1.3 : 2; // Kranz kompakter → bleibt außerhalb des Bretts
-    for (let k = 0; k < count; k++) {
-      puffs.push({
-        cloud,
-        dx: (rng() - 0.5) * spread * size,
-        dy: (rng() - 0.4) * 0.45 * size,
-        dz: (rng() - 0.5) * 1.3 * size,
-        s: size * (0.5 + rng() * 0.55),
-      });
+  /** Ballen außerhalb des Rahmens: nach außen schieben und unter maxTop halten. */
+  function keepOutside(p) {
+    const reach = p.s + DRIFT + RULES.clearance;       // nötiger Abstand Mittelpunkt → Rahmen
+    const outside = Math.max(Math.abs(p.x), Math.abs(p.z)) - FRAME_OUTER;
+    if (outside < reach) {
+      const k = (FRAME_OUTER + reach) / Math.max(Math.abs(p.x), Math.abs(p.z));
+      p.x *= k;
+      p.z *= k;
     }
-    layers[layer].push(cloud);
+    p.y = Math.min(p.y, RULES.maxTop - p.s * FLAT - BOB);
+    return p;
   }
 
-  // 1) Kranz entlang der vier Brettkanten (außerhalb des Rahmens)
-  const edge = HALF + 0.85; // weit genug außen, damit keine Wolke über dem Brett liegt
+  /** Horizont-Ballen (drehen sich): Abstand zur Mitte groß genug für jede Drehlage. */
+  function keepFar(p) {
+    const need = Math.SQRT2 * (FRAME_OUTER + p.s + DRIFT + RULES.clearance);
+    const r = Math.hypot(p.x, p.z);
+    if (r < need) {
+      p.x *= need / r;
+      p.z *= need / r;
+    }
+    p.y = Math.min(p.y, RULES.maxTop - p.s * FLAT - BOB);
+    return p;
+  }
+
+  /** Ballen der Wolkendecke: komplett unter dem Brett. */
+  function keepUnder(p) {
+    p.y = Math.min(p.y, RULES.underTop - p.s * FLAT - BOB);
+    return p;
+  }
+
+  function addCloud(list, x, y, z, size, count, spread, rule) {
+    const phase = rng() * 6;
+    for (let k = 0; k < count; k++) {
+      list.push(rule({
+        x: x + (rng() - 0.5) * spread * size,
+        y: y + (rng() - 0.4) * 0.45 * size,
+        z: z + (rng() - 0.5) * spread * 0.65 * size,
+        s: size * (0.5 + rng() * 0.55),
+        phase,
+      }));
+    }
+  }
+
+  // 1) Kranz entlang der vier Brettkanten
+  const edge = FRAME_OUTER + 0.9;
   for (let side = 0; side < 4; side++) {
     for (let k = 0; k < 14; k++) {
-      const t = (k / 13) * 2 - 1;              // −1 … 1 entlang der Kante
-      const along = t * (edge - 0.2);
-      const out = edge + rng() * 0.7;
+      const t = (k / 13) * 2 - 1;
+      const along = t * edge;
+      const out = edge + rng() * 0.8;
       const [x, z] = side === 0 ? [along, -out] : side === 1 ? [along, out] : side === 2 ? [-out, along] : [out, along];
-      addCloud('near', x, -0.55 - rng() * 0.5, z, 0.32 + rng() * 0.28, 6 + Math.floor(rng() * 3));
+      addCloud(near, x, -0.6 - rng() * 0.5, z, 0.34 + rng() * 0.3, 6 + Math.floor(rng() * 3), 1.6, keepOutside);
     }
   }
   // 2) Wolkendecke unter dem Brett
-  for (let k = 0; k < 22; k++) {
-    addCloud('under', (rng() - 0.5) * 9, -0.9 - rng() * 0.8, (rng() - 0.5) * 9, 0.8 + rng() * 0.6, 5);
+  for (let k = 0; k < 24; k++) {
+    addCloud(near, (rng() - 0.5) * 9, -1.0 - rng() * 0.8, (rng() - 0.5) * 9, 0.8 + rng() * 0.6, 5, 2, keepUnder);
   }
-  // 3) Horizont
-  for (let k = 0; k < 26; k++) {
-    const a = (k / 26) * Math.PI * 2 + rng() * 0.2;
+  // 3) Horizont (weit draußen, tief)
+  for (let k = 0; k < 28; k++) {
+    const a = (k / 28) * Math.PI * 2 + rng() * 0.2;
     const r = 7.5 + rng() * 4;
-    addCloud('far', Math.cos(a) * r, -1.2 - rng() * 2.2, Math.sin(a) * r, 0.8 + rng() * 0.8, 6);
+    addCloud(far, Math.cos(a) * r, -1.3 - rng() * 2.2, Math.sin(a) * r, 0.8 + rng() * 0.8, 6, 2, keepFar);
   }
 
   const material = new THREE.MeshStandardMaterial({
@@ -85,32 +107,14 @@ export function createClouds() {
     metalness: 0,
   });
   const geo = new THREE.IcosahedronGeometry(1, 2);
-  const nearPuffs = puffs.filter((p) => p.cloud.layer !== 'far');
-  const farPuffs = puffs.filter((p) => p.cloud.layer === 'far');
-  const nearMesh = new THREE.InstancedMesh(geo, material, nearPuffs.length);
-  const farMesh = new THREE.InstancedMesh(geo, material, farPuffs.length);
+  const nearMesh = new THREE.InstancedMesh(geo, material, near.length);
+  const farMesh = new THREE.InstancedMesh(geo, material, far.length);
   for (const m of [nearMesh, farMesh]) {
     m.frustumCulled = false;
     m.raycast = () => {};
   }
   group.add(nearMesh);
   horizon.add(farMesh);
-
-  // Nebelschwaden über den Rändern
-  const tex = softTexture();
-  const mists = [];
-  for (let k = 0; k < 34; k++) {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true }));
-    const a = rng() * Math.PI * 2;
-    // auf einem Quadrat-Ring um das Brett verteilen
-    const r = (HALF + 0.9 + rng() * 2.5) / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
-    const s = 2.2 + rng() * 2.5;
-    sprite.scale.set(s * 1.7, s, 1);
-    sprite.position.set(Math.cos(a) * r, -0.5 - rng() * 1.6, Math.sin(a) * r);
-    sprite.raycast = () => {};
-    group.add(sprite);
-    mists.push({ sprite, phase: rng() * 6, baseY: sprite.position.y, baseX: sprite.position.x });
-  }
 
   const _m = new THREE.Matrix4();
   const _q = new THREE.Quaternion();
@@ -119,11 +123,10 @@ export function createClouds() {
 
   function place(mesh, list, t) {
     list.forEach((p, i) => {
-      const c = p.cloud;
-      const bob = Math.sin(t * 0.4 + c.phase) * 0.06;
-      const drift = Math.sin(t * 0.15 + c.phase) * 0.12;
-      _p.set(c.x + p.dx + drift, c.y + p.dy + bob, c.z + p.dz);
-      _s.set(p.s, p.s * 0.6, p.s);
+      const bob = Math.sin(t * 0.4 + p.phase) * BOB;
+      const drift = Math.sin(t * 0.15 + p.phase) * DRIFT;
+      _p.set(p.x + drift, p.y + bob, p.z);
+      _s.set(p.s, p.s * FLAT, p.s);
       _m.compose(_p, _q, _s);
       mesh.setMatrixAt(i, _m);
     });
@@ -132,15 +135,10 @@ export function createClouds() {
 
   function update(t) {
     horizon.rotation.y = t * 0.01;
-    place(nearMesh, nearPuffs, t);
-    place(farMesh, farPuffs, t);
-    for (const m of mists) {
-      m.sprite.position.y = m.baseY + Math.sin(t * 0.25 + m.phase) * 0.12;
-      m.sprite.position.x = m.baseX + Math.sin(t * 0.1 + m.phase) * 0.25;
-      m.sprite.material.opacity = 0.65 + Math.sin(t * 0.35 + m.phase) * 0.25;
-    }
+    place(nearMesh, near, t);
+    place(farMesh, far, t);
   }
 
   update(0);
-  return { group, update };
+  return { group, update, puffs: { near, far } };
 }

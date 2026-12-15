@@ -43,8 +43,8 @@
   <button id="btn-compass" class="hud-button" type="button" aria-label="Nach Norden ausrichten">
     <svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true">
       <g id="compass-rose">
-        <circle cx="20" cy="20" r="17" fill="none" stroke="rgba(255,248,236,0.55)" stroke-width="1.5"/>
-        <polygon points="20,3 24,20 20,17 16,20" fill="#e0503c"/>
+        <circle cx="20" cy="20" r="17" fill="none" stroke="#d8b25a" stroke-width="1.5"/>
+        <polygon points="20,3 24,20 20,17 16,20" fill="#d4432f"/>
         <polygon points="20,37 24,20 20,23 16,20" fill="#fff8ec"/>
         <text x="20" y="11.5" font-size="7" text-anchor="middle" fill="#fff8ec" font-family="Georgia, serif" font-weight="bold">N</text>
       </g>
@@ -52,10 +52,10 @@
   </button>
 
   <!-- Ansicht zurücksetzen (Touch-Ziel ≥ 44×44 px) -->
-  <button id="btn-reset-view" class="hud-button" type="button" aria-label="Ansicht zurücksetzen">⟲</button>
+  <button id="btn-reset-view" class="hud-button" type="button" aria-label="Ansicht zurücksetzen"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 4.5v3.8h3.8"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></button>
 
   <!-- Kurzer Bedienhinweis, blendet sich nach einigen Sekunden aus -->
-  <div id="hud-hint">Tippen: Gebiet wählen · 1 Finger: verschieben · 2 Finger: zoomen &amp; 360° drehen · 🧭 Norden</div>
+  <div id="hud-hint">Tippen: Gebiet wählen · 1 Finger: verschieben · 2 Finger: zoomen &amp; 360° drehen</div>
   </div>
 
   <script type="module" src="./src/main.js"></script>

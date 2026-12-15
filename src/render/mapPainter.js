@@ -20,6 +20,7 @@ import { waterDepth } from './water.js';
 import { mapLabels, LABEL_TEX_RES } from './mapLabels.js';
 
 const BAND = 7;                        // Breite des Grenzbands in Pixeln
+const OWNER_STRENGTH = 0.78;           // Anteil der Besitzfarbe an der Gebietsfläche
 const INK = [40, 28, 20];              // Tuschefarbe der Grenzlinien
 const PARCHMENT = [226, 206, 164];     // Grundton des Pergaments
 const WATER = [128, 162, 160];         // altes Karten-Blaugrün
@@ -167,8 +168,10 @@ export function createMapPainter(gen, mapData, resolution, terrain) {
    */
   function paint(owners) {
     const ownerRgb = owners.map((o) => (o ? toRgb(CIV_COLORS[o]) : null));
-    const fills = baseRgb.map((base, id) => (ownerRgb[id] ? mix(base, ownerRgb[id], 0.5) : base));
-    const bands = baseRgb.map((base, id) => (ownerRgb[id] ? mix(ownerRgb[id], INK, 0.25) : mix(base, [150, 120, 85], 0.45)));
+    // Kräftige, eindeutige Besitzfarbe (nur ein Hauch Pergament → historische Wirkung,
+    // aber keine verwaschenen Zwischentöne). Neutral bleibt helles Pergament.
+    const fills = baseRgb.map((base, id) => (ownerRgb[id] ? mix(base, ownerRgb[id], OWNER_STRENGTH) : base));
+    const bands = baseRgb.map((base, id) => (ownerRgb[id] ? mix(ownerRgb[id], INK, 0.32) : mix(base, [138, 128, 112], 0.5)));
     const data = image.data;
     for (let i = 0; i < P; i++) {
       const id = pixId[i];

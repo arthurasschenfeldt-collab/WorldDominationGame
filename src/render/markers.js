@@ -1,14 +1,15 @@
 /*
  * Zeigt den Spielzustand auf der Karte an (je Gebiet am „Anker“):
  *
- *   Normales Gebiet, Truppen sichtbar, > 0  → 3D-Helm + Zahlen-Schild
+ *   Normales Gebiet, Truppen sichtbar, > 0  → 3D-Helm + Truppen-Plakette
  *   Normales Gebiet, Truppen sichtbar, = 0  → nichts (nur Besitzfarbe der Karte)
- *   Truppen NICHT sichtbar (Nebel)          → waberndes „?“ in Besitzfarbe, kein Helm
- *   Fort                                    → Bastion + Schütze oben, darüber Zahl bzw. „?“
- *   Ruhende Truppen (sichtbar)              → „Zzz“ über Helm/Schütze, Helm kippt schläfrig
+ *   Truppen NICHT sichtbar (Nebel)          → nichts (kein Helm, keine Zahl) – nur Besitzfarbe
+ *   Fort                                    → Bastion + Wächter; Plakette „15 | +X“ nur wenn sichtbar
+ *   Ruhende Truppen (sichtbar)              → Mond-Medaillon „z z“ über dem Helm, Helm kippt schläfrig
  *
- * Zahlen poppen bei jeder Änderung kurz auf. Wird nur über sync() gefüttert.
- * Sprites liegen auf Ebene 1 (beim Antippen ignoriert).
+ * Plaketten im historischen Brettspiel-Stil: Besitzfarbe, feiner Goldrand,
+ * cremefarbene Serifen-Ziffern. Sie poppen bei jeder Änderung kurz auf.
+ * Wird nur über sync() gefüttert. Sprites liegen auf Ebene 1 (beim Antippen ignoriert).
  */
 import * as THREE from 'three';
 import { vertexColorMaterial } from './geometryUtils.js';
@@ -24,8 +25,12 @@ const HOVER = 0.24;           // Schwebehöhe des Helms über der Karte
 const POP_TIME = 0.55;        // Dauer der Aufpopp-Animation (s)
 export const SPRITE_LAYER = 1;
 
-const FONT = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';
-const hexToCss = (hex) => '#' + hex.toString(16).padStart(6, '0');
+const SERIF = 'Georgia, "Times New Roman", serif';
+const BADGE_W = 256;          // Canvas-Größe einer Plakette (2× für scharfe Kanten)
+const BADGE_H = 112;
+const BADGE_HEIGHT = 0.3;     // Höhe des Plaketten-Sprites in 3D-Einheiten (Plakette selbst ≈ 0.19)
+
+const css = (c) => '#' + c.getHexString();
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -37,86 +42,125 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-/** Zahlen-Schild mit Farbverlauf in Besitzfarbe (oder Nebel-„?“). */
-function drawLabel(canvas, text, colorHex, fog) {
-  const ctx = canvas.getContext('2d');
-  const w = canvas.width;
-  const h = canvas.height;
-  ctx.clearRect(0, 0, w, h);
-  const base = new THREE.Color(colorHex);
-  const light = base.clone().offsetHSL(0, 0, 0.12).getHexString();
-  const dark = base.clone().offsetHSL(0, 0, -0.12).getHexString();
-
-  // Schild so breit wie nötig (kurze Zahlen → schmales Schild)
-  ctx.font = `bold 50px ${FONT}`;
-  const pillW = Math.min(w - 12, Math.max(110, ctx.measureText(text).width + 44));
-  roundRect(ctx, (w - pillW) / 2, 8, pillW, h - 16, 26);
-  if (fog) {
-    ctx.fillStyle = 'rgba(70, 76, 96, 0.82)';
-  } else {
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#' + light);
-    grad.addColorStop(1, '#' + dark);
-    ctx.fillStyle = grad;
-  }
+/** Plakette mit Verlauf, Schatten und doppeltem Rand (Gold außen, dunkel innen). */
+function plaque(ctx, x, y, w, h, fillHex) {
+  const base = new THREE.Color(fillHex);
+  const light = base.clone().offsetHSL(0, 0.02, 0.1);
+  const dark = base.clone().offsetHSL(0, 0, -0.12);
+  // weicher Schatten
+  ctx.save();
+  ctx.shadowColor = 'rgba(20, 12, 4, 0.45)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 4;
+  roundRect(ctx, x, y, w, h, h * 0.32);
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, css(light));
+  g.addColorStop(1, css(dark));
+  ctx.fillStyle = g;
   ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = fog ? hexToCss(colorHex) : 'rgba(255, 248, 230, 0.95)';
+  ctx.restore();
+  // Goldrand + feine dunkle Innenlinie
+  roundRect(ctx, x, y, w, h, h * 0.32);
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#d8b25a';
   ctx.stroke();
+  roundRect(ctx, x + 6, y + 6, w - 12, h - 12, h * 0.26);
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(40, 24, 10, 0.45)';
+  ctx.stroke();
+}
 
-  // Schrift verkleinern, bis der Text passt (z. B. „15+12“ am Fort)
-  let size = 50;
-  ctx.font = `bold ${size}px ${FONT}`;
-  while (ctx.measureText(text).width > w - 40 && size > 24) {
-    size -= 3;
-    ctx.font = `bold ${size}px ${FONT}`;
-  }
+function numberText(ctx, text, cx, cy, size, color = '#fff6e2') {
+  ctx.font = `bold ${size}px ${SERIF}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.lineWidth = 7;
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
-  ctx.strokeText(text, w / 2, h / 2 + 3);
-  ctx.fillStyle = fog ? '#e6ebff' : '#fff';
-  ctx.fillText(text, w / 2, h / 2 + 3);
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = 'rgba(30, 16, 6, 0.55)';
+  ctx.strokeText(text, cx, cy + 2);
+  ctx.fillStyle = color;
+  ctx.fillText(text, cx, cy + 2);
 }
 
-/** Weiche Nebelwolke (geteilt von allen „?“). */
-function createMistTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+/**
+ * Truppen-Plakette.
+ * @param {object} opts { troops, color, fortBase }  fortBase > 0 → Fort-Plakette „15 | +X“
+ */
+function drawBadge(canvas, { troops, color, fortBase = 0 }) {
   const ctx = canvas.getContext('2d');
-  const blobs = [[64, 64, 52], [40, 58, 30], [88, 56, 32], [60, 84, 30], [74, 40, 26]];
-  for (const [x, y, r] of blobs) {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(225, 230, 245, 0.55)');
-    g.addColorStop(1, 'rgba(225, 230, 245, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 128, 128);
+  ctx.clearRect(0, 0, BADGE_W, BADGE_H);
+  const h = 72;
+  const y = (BADGE_H - h) / 2;
+  const size = 50;
+  ctx.font = `bold ${size}px ${SERIF}`;
+
+  if (!fortBase) {
+    const text = String(troops);
+    const w = Math.max(h, ctx.measureText(text).width + 44);
+    plaque(ctx, (BADGE_W - w) / 2, y, w, h, color);
+    numberText(ctx, text, BADGE_W / 2, BADGE_H / 2, size);
+    return;
   }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  // Fort: links Stein-Grau mit der festen Grundstärke, rechts Besitzfarbe mit „+X“
+  const left = String(fortBase);
+  const right = troops > 0 ? `+${troops}` : '';
+  ctx.font = `bold 40px ${SERIF}`;
+  const wl = ctx.measureText(left).width + 34;
+  ctx.font = `bold ${size}px ${SERIF}`;
+  const wr = right ? ctx.measureText(right).width + 34 : 0;
+  const w = Math.min(BADGE_W - 10, wl + wr);
+  const x = (BADGE_W - w) / 2;
+  plaque(ctx, x, y, w, h, right ? color : 0x8b8c8f);
+  if (right) {
+    // Steinfeld links als Einlage
+    ctx.save();
+    roundRect(ctx, x + 7, y + 7, wl - 4, h - 14, (h - 14) * 0.3);
+    ctx.fillStyle = 'rgba(70, 72, 76, 0.92)';
+    ctx.fill();
+    ctx.restore();
+    numberText(ctx, left, x + 7 + (wl - 4) / 2, BADGE_H / 2, 40, '#e9e4d8');
+    numberText(ctx, right, x + wl + wr / 2 - 2, BADGE_H / 2, size);
+  } else {
+    numberText(ctx, left, BADGE_W / 2, BADGE_H / 2, 44, '#f2eee4');
+  }
 }
 
-/** Schlafsymbol: drei Z in einer Blase. */
+/** Schlaf-Medaillon: Pergament mit Goldrand, dunkelblaue Mondsichel und „z z“. */
 function createSleepTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.shadowColor = 'rgba(20, 12, 4, 0.4)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 3;
   ctx.beginPath();
-  ctx.arc(64, 64, 58, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(32, 42, 84, 0.88)';
+  ctx.arc(64, 64, 52, 0, Math.PI * 2);
+  const g = ctx.createRadialGradient(54, 50, 6, 64, 64, 54);
+  g.addColorStop(0, '#fbf3df');
+  g.addColorStop(1, '#e4d3ad');
+  ctx.fillStyle = g;
   ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = 'rgba(230, 238, 255, 0.95)';
+  ctx.restore();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#d0a84f';
   ctx.stroke();
-  ctx.fillStyle = '#e8f0ff';
+  // Mondsichel
+  ctx.beginPath();
+  ctx.arc(52, 68, 26, 0, Math.PI * 2);
+  ctx.fillStyle = '#23345e';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(63, 59, 23, 0, Math.PI * 2);
+  ctx.fillStyle = '#f1e5c7';
+  ctx.fill();
+  // „z z“
+  ctx.fillStyle = '#23345e';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const [x, y, size] of [[44, 82, 46], [70, 58, 34], [90, 38, 24]]) {
-    ctx.font = `bold ${size}px ${FONT}`;
-    ctx.fillText('Z', x, y);
-  }
+  ctx.font = `italic bold 26px ${SERIF}`;
+  ctx.fillText('z', 84, 52);
+  ctx.font = `italic bold 18px ${SERIF}`;
+  ctx.fillText('z', 97, 34);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -168,21 +212,19 @@ export function createMarkers(mapData, capitalTop, terrain) {
   }
 
   const sleepTexture = createSleepTexture();
-  const mistTexture = createMistTexture();
 
   const slots = mapData.territories.map((t) => {
     const p = uvToLocal(t.anchor.u, t.anchor.v);
     const canvas = document.createElement('canvas');
-    canvas.width = 176;
-    canvas.height = 80;
+    canvas.width = BADGE_W;
+    canvas.height = BADGE_H;
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     const label = sprite(tex, 10);
     const sleep = sprite(sleepTexture, 11);
-    const mist = sprite(mistTexture, 9);
-    group.add(mist, label, sleep);
+    group.add(label, sleep);
     return {
-      id: t.id, x: p.x, z: p.z, label, canvas, tex, sleep, mist,
+      id: t.id, x: p.x, z: p.z, label, canvas, tex, sleep,
       ground: TILE_TOP + terrain.heightAt(t.anchor.u, t.anchor.v),
       drawn: '', popAt: -10, phase: t.id * 0.77,
       mode: 'none', type: 'neutral', resting: false, base: TILE_TOP,
@@ -219,7 +261,7 @@ export function createMarkers(mapData, capitalTop, terrain) {
         m.base = m.ground + FORT_TOP; // Schütze steht auf dem Turm
         fortSlots.push(m);
       } else if (!seen) {
-        m.mode = 'fog';
+        m.mode = 'none'; // Nebel: keine Anzeige (kein „?“) – nur die Besitzfarbe
       } else if (t.troops > 0) {
         m.mode = 'helmet';
         helmetOrder[m.type].push(m);
@@ -227,21 +269,19 @@ export function createMarkers(mapData, capitalTop, terrain) {
         m.mode = 'none';
       }
 
-      // Schild: Zahl, „?“ oder nichts. Fort: Grundstärke + bewegliche Truppen („15+4“)
-      const showLabel = m.mode === 'helmet' || m.mode === 'fog' || m.mode === 'fort';
-      let text = seen ? String(t.troops) : '?';
-      if (m.mode === 'fort' && seen) text = t.troops > 0 ? `${CONFIG.fortBaseStrength}+${t.troops}` : String(CONFIG.fortBaseStrength);
-      const key = `${m.type}:${text}:${seen}`;
+      // Plakette: Truppen (Helm) bzw. „15 | +X“ (Fort) – nur wenn sichtbar
+      const showLabel = seen && (m.mode === 'helmet' || m.mode === 'fort');
+      const fortBase = m.mode === 'fort' ? CONFIG.fortBaseStrength : 0;
+      const key = `${m.type}:${t.troops}:${fortBase}`;
       if (showLabel && m.drawn !== key) {
-        drawLabel(m.canvas, text, CIV_COLORS[m.type], !seen);
+        drawBadge(m.canvas, { troops: t.troops, color: CIV_COLORS[m.type], fortBase });
         m.tex.needsUpdate = true;
         if (m.drawn !== '') m.popAt = lastTime; // Änderung → aufpoppen
         m.drawn = key;
       }
       if (!showLabel) m.drawn = '';
       m.label.visible = showLabel;
-      m.mist.visible = m.mode === 'fog' || (m.mode === 'fort' && !seen);
-      m.sleep.visible = m.resting && m.mode !== 'none';
+      m.sleep.visible = m.resting && showLabel;
     }
 
     for (const [type, mesh] of Object.entries(helmetMeshes)) {
@@ -296,13 +336,11 @@ export function createMarkers(mapData, capitalTop, terrain) {
       mesh.instanceMatrix.needsUpdate = true;
     }
 
-    // Schilder, Nebel, Zzz
+    // Plaketten und Schlaf-Medaillon
+    const aspect = BADGE_W / BADGE_H;
     for (const m of slots) {
       if (!m.label.visible) continue;
-      let top;
-      if (m.mode === 'fort') top = m.base + 0.27;
-      else if (m.mode === 'helmet') top = m.base + HOVER + HELMET_HEIGHT * HELMET_SCALE;
-      else top = m.base + 0.2; // Nebel: schwebt tiefer, ohne Helm
+      const top = m.mode === 'fort' ? m.base + 0.27 : m.base + HOVER + HELMET_HEIGHT * HELMET_SCALE;
 
       // Aufpoppen bei Änderung
       const k = (t - m.popAt) / POP_TIME;
@@ -311,28 +349,13 @@ export function createMarkers(mapData, capitalTop, terrain) {
       const lift = k >= 0 && k < 1 ? Math.sin(k * Math.PI) * 0.1 : 0;
       const breathe = 1 + Math.sin(t * 1.6 + m.phase) * 0.025;
       const s = pop * breathe;
-      m.label.scale.set(0.5 * s, 0.227 * s, 1);
-
-      if (m.mist.visible) {
-        // Wabernder Nebel um das „?“
-        const drift = Math.sin(t * 0.9 + m.phase);
-        m.mist.position.set(m.x + drift * 0.03, top + 0.02, m.z);
-        m.mist.material.rotation = t * 0.25 + m.phase;
-        const ms = 0.62 + Math.sin(t * 1.3 + m.phase) * 0.06;
-        m.mist.scale.set(ms, ms, 1);
-        m.mist.material.opacity = 0.75 + Math.sin(t * 2.1 + m.phase) * 0.2;
-        m.label.material.opacity = 0.78 + Math.sin(t * 2.6 + m.phase) * 0.18;
-        m.label.position.set(m.x, top + 0.04 + Math.sin(t * 1.7 + m.phase) * 0.025, m.z);
-      } else {
-        m.label.material.opacity = 1;
-        m.label.position.set(m.x, top + 0.14 + lift, m.z);
-      }
+      m.label.scale.set(BADGE_HEIGHT * aspect * s, BADGE_HEIGHT * s, 1);
+      m.label.position.set(m.x, top + 0.13 + lift, m.z);
 
       if (m.sleep.visible) {
-        const bob = Math.sin(t * 2.2 + m.phase) * 0.03;
-        m.sleep.position.set(m.x + 0.26, top + 0.42 + bob, m.z);
-        m.sleep.scale.set(0.38, 0.38, 1);
-        m.sleep.material.opacity = 0.75 + Math.sin(t * 2.2 + m.phase) * 0.25;
+        const bob = Math.sin(t * 1.6 + m.phase) * 0.025;
+        m.sleep.position.set(m.x + 0.22, top + 0.34 + bob, m.z);
+        m.sleep.scale.set(0.3, 0.3, 1);
       }
     }
   }

@@ -1,5 +1,5 @@
 /*
- * Vorschau-Panel (nur zum Testen). Öffnet sich über den 🧪-Knopf oben rechts.
+ * Vorschau-Panel (nur zum Testen). Öffnet sich über den Regler-Knopf oben rechts.
  * Alle Aktionen werden als Callbacks nach main.js gemeldet – das Panel
  * selbst verändert keinen Spielzustand.
  */
@@ -16,7 +16,7 @@ export function createDevPanel(root, actions) {
   toggle.className = 'hud-button';
   toggle.setAttribute('aria-label', 'Vorschau-Panel öffnen');
   toggle.setAttribute('aria-expanded', 'false');
-  toggle.textContent = '🧪';
+  toggle.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/><circle cx="9" cy="7" r="2" fill="#4a2f1f"/><circle cx="15" cy="12" r="2" fill="#4a2f1f"/><circle cx="8" cy="17" r="2" fill="#4a2f1f"/></svg>'; // Regler-Symbol (Test-Einstellungen)
 
   const panel = document.createElement('section');
   panel.id = 'dev-panel';

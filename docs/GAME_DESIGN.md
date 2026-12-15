@@ -168,19 +168,21 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
 | A16 | **Vorschau-Zustand** | *(ersetzt in M3)* Die Startseite zeigt den echten Startzustand mit automatisch gesetzten Forts. Zusätzlich ruht als Demo je Zivilisation ein Base-Gebiet. | – |
 | A17 | **Anzeige der Ruhe-Regel** | Ruht mindestens 1 Truppe, erscheint „Zzz“ über dem Helm und der Helm kippt schläfrig zur Seite. Die Info-Karte nennt die Zahl der ruhenden Truppen. | – |
 | A18 | **Antippen** | Ein kurzer Tap wählt ein Gebiet: Es leuchtet pulsierend auf, und die Info-Karte erscheint. Ein erneuter Tap auf dasselbe Gebiet oder ein Tap daneben hebt die Auswahl auf. Ziehen und 2-Finger-Gesten wählen nichts aus. | Ab M4 öffnet der Tap das Befehlsmenü (Ziehen/Angreifen). |
-| A19 | **Sichtbarkeit (Nebel)** | Besitzer sind immer sichtbar. Truppenzahlen sieht man nur auf eigenen und direkt angrenzenden Gebieten, sonst erscheint ein waberndes „?“ ohne Helm. Forts und ihre Schützen sind immer sichtbar, die Zahl darüber kann aber „?“ sein. Ruhende Truppen (Zzz) sieht man nur, wo man die Zahl sieht. | Sollen Forts im Nebel auch verborgen sein? |
+| A19 | **Sichtbarkeit (Nebel)** | *(geändert im 4. Upgrade)* Besitzer sind immer sichtbar (kräftige Besitzfarbe). Truppenzahlen sieht man nur auf eigenen und direkt angrenzenden Gebieten. Überall sonst wird **gar nichts** angezeigt: kein Helm, keine Zahl, kein „?“. Forts und Wächter sind immer sichtbar, ihre Plakette nur, wenn man die Zahl sehen darf. Ruhende Truppen (Mond-Medaillon) sieht man nur, wo man die Zahl sieht. | – |
 | A20 | **0 Truppen** | Ein sichtbares Gebiet mit 0 Truppen zeigt weder Helm noch Zahl, nur seine Besitzfarbe. | – |
 | A21 | **Ruhende Truppen bei Ausführung** | Werden mehr Truppen befohlen als bewegbar sind (z. B. weil Ankömmlinge ruhen), zieht nur der bewegbare Teil. Bei 0 verfällt der Befehl. | – |
 | A22 | **Wasser** | Nil, Euphrat und die Ägäis-Bucht sind nur Optik. Sie blockieren keine Züge. | Später echte Flüsse/Küsten mit Effekt? |
 | A24 | **Gelände (Hügel/Berge)** | Rein optisch, ohne Spieleffekt. Das Relief wird je Symmetrie-Klasse gewählt (gespiegelte Gebiete sehen gleich aus). Um Helme, Forts, Hauptstädte, Wasser und den Kartenrand bleibt es flach. | Sollen Berge später Verteidigungsboni geben? |
 | A25 | **Hauptstädte als Städte** | Das Wahrzeichen steht etwas kleiner im Zentrum, darum Häuserringe, Stadtmauer mit Türmen und landestypische Extras (Ägypten zusätzlich Hafenstege am Nil). Rein optisch. | – |
 | A26 | **Wolken-Horizont** | Wolken und Nebelschwaden schweben außerhalb und unterhalb der Kartenkante und ziehen langsam. Sie verdecken das Spielfeld nicht. | – |
-| A27 | **Kamera 360°** | Freie Drehung um die Hochachse ohne Grenze. Die Neigung bleibt zwischen „fast von oben“ und ca. 69° begrenzt, man kippt nie unter das Brett. Der Kompass-Knopf dreht nur die Ausrichtung zurück, Zoom und Position bleiben. ⟲ stellt die ganze Startansicht wieder her. | – |
+| A27 | **Kamera 360°** | *(geändert im 4. Upgrade)* Freie Drehung um die Hochachse ohne Grenze. Die **Neigung ist fest** (`view.camera.fixedPolar`, schräge Brettspiel-Sicht ≈ 50°), damit nichts kippt. Der Kompass-Knopf dreht nur die Ausrichtung zurück, ⟲ stellt die ganze Startansicht wieder her. | – |
 | A28 | **Besitzfarbe an Miniaturen** | Gebäude, Stadtmauern und Hafenstege werden in der Besitzfarbe ihres Gebiets getönt und ändern sich bei Eroberung mit. Bäume, Felsen und Gelände bleiben natürlich. | – |
 | A29 | **Wächter auf Forts** | Statt eines Schützen steht ein gerüsteter Wächter mit Speer, Schild und Helm im Stil des Besitzers auf dem Turm. Neutral trägt er graue Eisenrüstung. Rein optisch, die Fort-Regel (15 + X) bleibt unverändert. | – |
 | A30 | **Gebietsnamen auf der Karte** | Namen stehen in Kursivschrift unter dem Anker jedes Gebiets, Hauptstädte fett in Großbuchstaben. | – |
 | A31 | **Lesbarkeits-Regel für Details** | Deko (Bäume, Büsche, Felsen, Weiler, Ufer-Schilf, Brücken) steht nur auf freien Flächen. Sie hält Abstand zu Gebietsnamen, Grenzen (≥ 2 Rasterzellen), Ankern mit Helm, Fort und Zahlen, Hauptstädten und Wasser. Unter Namen bleibt das Gelände flach. Stadthäuser meiden den Stadtnamen. | – |
 | A32 | **Kamera-Gefühl** | Verschieben und Drehen mit Trägheit (Damping), Zwei-Finger-Drehung mit weichem Nachlauf, geglätteter Zoom. Beim Wechsel 1 ↔ 2 Finger wird der Bezugspunkt neu gesetzt, damit nichts springt. Alle Werte stehen in `config.js` unter `view.camera`. | Feintuning nach Tests auf echten Geräten |
+| A33 | **Wolken-Abstand** | Jeder Wolkenballen liegt samt Animation entweder ≥ `view.clouds.clearance` (0,4) außerhalb des Rahmens und mit Oberkante unter `maxTop` (−0,35), oder als Decke ganz unter dem Brett (Oberkante unter `underTop`, −0,55). Keine flachen Nebel-Bildtafeln mehr, weil sie sich aus manchen Blickwinkeln vor das Brett schoben. | – |
+| A34 | **Besitzfarben** | Kräftige, eindeutige Farben in `view.colors`: Rom Kaiserrot, Ägypten Safrangelb, Griechenland Königsblau, Babylon Smaragdgrün. Gebietsflächen bestehen zu 78 % aus der Besitzfarbe, neutrale Gebiete sind helles Pergament mit grauer Kante. | – |
 | A23 | **Kartenform** | Feste Karte (gleicher `mapSeed`), spiegelsymmetrisch für Fairness. Größere Base-Gebiete in den Ecken, neutrale Mitte mit großem Zentrum („Rabenkamm“). | Soll es später mehrere Karten zur Auswahl geben? |
 
 ---
@@ -206,6 +208,18 @@ Die Zivilisationen unterscheiden sich **nur optisch**. Spielerisch sind alle gle
   - Jedes Monument trägt eine wehende Flagge in der Erkennungsfarbe.
 - **Fort:** grauer, fein gemauerter Wehrturm auf einer achteckigen Bastion mit Zinnen, Gesimsbändern und Schießscharten. Oben steht ein **Schütze** in Besitzfarbe, darüber `15` oder `15+X` (im Nebel „?“). Auf einem Fort gibt es **keinen Helm**.
 - **Um den Anker bleibt Platz frei** von Deko, damit Fort, Helm und Monument immer gut sichtbar sind.
+
+### Klarheit & Bedienung (4. Upgrade nach M3)
+
+- **Farben:** kräftige, eindeutige Besitzfarben ohne verwaschene Zwischentöne (A34).
+- **Kamera:** feste schräge Neigung; 1 Finger verschiebt, 2 Finger drehen um 360° und zoomen (A27).
+- **Wolken:** nur außerhalb des Rahmens und unterhalb der Spielfläche, mit geprüftem Sicherheitsabstand (A33).
+- **Kein „?“ mehr:** Im Nebel steht einfach nichts, die Gebietsfarbe zeigt den Besitzer (A19).
+- **Plaketten:** Truppenzahl auf einer Plakette in Besitzfarbe mit Goldrand und cremefarbener Serifen-Ziffer. Forts zeigen eine geteilte Plakette `15 | +X` mit grauem Steinfeld für die feste Grundstärke. Ruhende Truppen tragen ein Pergament-Medaillon mit Mondsichel und „z z“.
+- **Bedienelemente:**
+  - Titel und Panels als Pergamentkarten mit Messingrand und Serifenschrift.
+  - Runde Knöpfe aus dunklem Holz mit Messingring.
+  - Linien-Icons statt Emojis: Regler (Testpanel), Kompass, Rückstellpfeil.
 
 ### Visueller Feinschliff (3. Upgrade nach M3)
 
